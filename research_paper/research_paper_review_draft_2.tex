@@ -11,7 +11,6 @@
 \usepackage{cite}
 \usepackage{url}
 \usepackage{subcaption}
-\usepackage{balance}
 \usepackage{placeins} % Prevent floats from crossing section boundaries
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
@@ -138,7 +137,7 @@ mr\_neethu@cb.amrita.edu
 % =========================================================
 
 \begin{abstract}
-Vehicular Ad-hoc Networks (VANETs) underpin Cooperative Intelligent Transportation Systems through periodic Basic Safety Message exchanges for collision avoidance. However, conventional asymmetric cryptography authenticates sender identity but cannot detect authenticated insider vehicles broadcasting physically fabricated, spoofed, or replayed telemetry. We propose \textbf{EdgeTrust-VANET}, a decentralized four-tier framework coordinating cyber-physical security across vehicle On-Board Units, edge Roadside Units, Regional Fog nodes, and an SDN controller. The architecture integrates client-side Newtonian kinematic firewalls to drop impossible beacons locally, sub-microsecond natively compiled AdaBoost and Logistic Regression inference with Exponential Moving Average trust updating, observation-weighted Beta-Bayesian Fog consensus to eliminate handover discrepancies, and dynamic trust-penalized SDN shortest path routing. Evaluated on an audited 23,970-record multi-source dataset across 15 VeReMi attack scenarios, EdgeTrust-VANET achieves 97.45\% accuracy, cuts false alarms to 1.85\% (an 85.1\% reduction), prunes 34.2\% of malicious multi-hop retransmissions locally, provides $0.38\,\mu\text{s}$ edge inference within a 0.38~ms decision cycle, and sustains 67.49\% packet delivery under 500-vehicle contention.
+Vehicular Ad-hoc Networks (VANETs) underpin Cooperative Intelligent Transportation Systems through periodic Basic Safety Message exchanges for collision avoidance. However, conventional asymmetric cryptography authenticates sender identity but cannot detect authenticated insider vehicles broadcasting physically fabricated, spoofed, or replayed telemetry. We propose \textbf{EdgeTrust-VANET}, a decentralized four-tier framework coordinating cyber-physical security across vehicle On-Board Units, edge Roadside Units, Regional Fog nodes, and an SDN controller. The architecture integrates client-side Newtonian kinematic firewalls to drop impossible beacons locally, sub-microsecond natively compiled AdaBoost and Logistic Regression inference with Exponential Moving Average trust updating, observation-weighted Beta-Bayesian Fog consensus to eliminate handover discrepancies, and dynamic trust-penalized SDN shortest path routing. Evaluated on an audited 23,970-record multi-source dataset across 15 VeReMi attack scenarios, EdgeTrust-VANET achieves 97.45\% accuracy, cuts false alarms to 1.85\% (an 85.1\% reduction), prunes 34.2\% of malicious multi-hop retransmissions locally, provides $0.38\,\mu\text{s}$ edge inference within a 0.38~ms decision cycle, and sustains 67.49\% packet delivery under 500-vehicle contention. With a memory footprint under 2~KB per vehicle and 38.9~KB at each roadside unit, the framework also runs directly on existing automotive hardware alongside standard pseudonym rotation.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -177,7 +176,7 @@ Our contributions are the following:
     \item \textbf{Experimental Evaluation:} We report an architectural ablation, scalability tests with heavy traffic, tests under sensor noise and RSU failover, and a data leakage audit, all carried out over the 15 standardized attack scenarios of VeReMi.
 \end{itemize}
 
-The rest of the paper is organized as follows. Section~II reviews the related work in four research areas and closes with a comparison table. Section~III describes the proposed four-tier architecture, the way its modules interact, the operational workflow, and the algorithm. Section~IV details the mathematical formulations, physical plausibility bounds, the theoretical derivation of the 0.40 trust threshold, and the systematic justification of all operating parameters (Section~\ref{sec:math_formulations} and Table~\ref{tab:system_notations}). Section~V covers the simulation setup, the sources of the dataset, the leakage audit, and the 15 VeReMi threat models. Section~VI evaluates empirical performance, including machine learning benchmarks (Section~\ref{sec:ml_results}), ablation studies (Section~\ref{sec:ablation_results}), delay tolerance (Section~\ref{sec:delay_results}), scalability (Section~\ref{sec:scalability_results}), parameter optimization, and failure case stress-testing. Section~VII provides an exhaustive numerical comparison against existing state-of-the-art vehicular security frameworks. Section~VIII examines practical hardware feasibility and ECU overhead. Finally, Section~IX concludes the paper and discusses future research avenues.
+The rest of the paper begins by surveying related work across cryptographic security, machine learning anomaly detection, behavioral trust, and software-defined vehicular networks, closing with a comparative summary of existing methods. It then presents the four-tier EdgeTrust-VANET architecture, module interactions, operational workflow, and decision algorithm, followed by the mathematical formulations covering kinematic bounds, 14-dimensional feature extraction, EMA trust decay, regional fog consensus, SDN routing costs, and the analytical derivation of the 0.40 quarantine threshold. Next, the paper describes the simulation environment, multi-source dataset provenance, leakage audit, and the 15 VeReMi threat models before reporting empirical results across classifier benchmarking, tier ablation, delay tolerance, urban-to-rural scaling, parameter sensitivity, and failure stress tests. Finally, it compares the framework numerically against existing vehicular security solutions, evaluates embedded hardware feasibility and pseudonym compatibility, and concludes with future research directions.
 
 % =========================================================
 % II. RELATED WORK (MINIMUM 2 PAGES / 4 COLUMNS: 4 SUBSECTIONS + TABLE I)
@@ -328,7 +327,7 @@ Algorithm~\ref{alg:edgetrust} formally outlines the complete multi-tier algorith
 \footnotesize
 \begin{algorithmic}[1]
 \REQUIRE Inbound BSM from node $j$ with telemetry $(x,y,v,\theta,a,t_{\text{msg}})$
-\ENSURE Mitigation Verdict $\in \{\textsc{Accept}, \textsc{DegradedRoute}, \textsc{Quarantine}\}$
+\ENSURE Verdict $\in \{\textsc{Accept}, \textsc{DegradedRoute}, \textsc{Quarantine}\}$
 \STATE \textbf{// Tier 1: Client-Side OBU Kinematic Heuristic Firewall}
 \IF{$v_j > v_{\text{max}}$ \OR $|a_j| > a_{\text{max}}$ \OR $|\Delta a/\Delta t| > j_{\text{max}}$}
     \STATE Drop beacon locally; Halt multi-hop forwarding \COMMENT{Prunes invalid BSMs locally}
@@ -599,14 +598,17 @@ To resolve boundary handover discrepancies without communication bottlenecks, Ed
 \text{Beta}_{\text{Fog}}(j) \sim \text{Beta}\left(\alpha_0 + s_A + s_B, \; \beta_0 + f_A + f_B\right)
 \label{eq:beta_update}
 \end{equation}
-Under uninformative prior ($\alpha_0 = \beta_0 = 1$) across a sliding window of duration $W_{\text{fog}}$, the expected posterior reputation $\mathbb{E}[T]$ corresponds directly to the observation-weighted Bayesian consensus formulation:
+Under an uninformative prior ($\alpha_0 = \beta_0 = 1$) across a sliding window of duration $W_{\text{fog}}$, the expected posterior reputation $\mathbb{E}[T]$ from Eq.~(\ref{eq:beta_update}) reduces directly to the observation-weighted consensus score in Eq.~(\ref{eq:fog_consensus}):
 \begin{equation}
 T_{\text{Fog}}(j) = \frac{N_A T_{\text{RSU}_A}(j) + N_B T_{\text{RSU}_B}(j)}{N_A + N_B}
 \label{eq:fog_consensus}
 \end{equation}
 Crucially, to preserve life-critical safety during handovers, if either RSU detects confirmed malicious activity below the quarantine threshold, a deterministic safety-first override is enforced globally:
 \begin{equation}
-\min(T_A(j), T_B(j)) < T_{\text{block}} \implies T_{\text{Fog}}(j) = \min(T_A(j), T_B(j))
+\begin{aligned}
+&\min(T_A(j), T_B(j)) < T_{\text{block}} \\
+&\quad \implies T_{\text{Fog}}(j) = \min(T_A(j), T_B(j))
+\end{aligned}
 \label{eq:safety_override}
 \end{equation}
 This ensures that confirmed adversarial behavior detected at one tower is never diluted by an adjacent tower that has collected fewer observations. To prevent Byzantine fault exploitation where a compromised or miscalibrated RSU might attempt to falsely quarantine an honest vehicle, the safety override is conditioned on the reporting RSU possessing a statistically sufficient sample count ($N \ge N_{\text{min}} = 10$ beacons) matching the minimum Bayes risk threshold, and observation tallies $N_A, N_B$ are bounded by the sliding window capacity ($W_{\text{fog}} \cdot f_{\text{beacon}} = 100$ beacons) to prevent counter inflation attacks.
@@ -710,7 +712,7 @@ R(T) = C_{\text{FP}} \cdot \pi_0 \cdot P_{\text{FP}}(T) + C_{\text{FN}} \cdot \p
 \end{equation}
 where $\pi_0 = P(\mathcal{H}_0) \approx 0.75$ and $\pi_1 = P(\mathcal{H}_1) \approx 0.25$ are the empirical prior probabilities that a vehicular node is benign or malicious under standard traffic distributions, $C_{\text{FP}}$ is the operational cost of wrongly penalizing a benign vehicle (a temporary detour), and $C_{\text{FN}}$ is the safety cost of missing an active kinematic attack (which may end in a fatal multi-vehicle pileup). Because failing to detect a life-critical hazard is substantially more dangerous than temporary path detouring, automotive safety standards mandate an asymmetric cost penalty ratio of $C_{\text{FN}} / C_{\text{FP}} \approx 10$.
 
-Differentiating $R(T)$ with respect to $P_{\text{FP}}(T)$ yields the optimal operating slope on the Receiver Operating Characteristic (ROC) curve:
+Differentiating the Bayes Risk $R(T)$ in Eq.~(\ref{eq:bayes_risk}) with respect to $P_{\text{FP}}(T)$ yields the optimal operating slope on the Receiver Operating Characteristic (ROC) curve:
 \begin{equation}
 \frac{d P_{\text{FN}}(T)}{d P_{\text{FP}}(T)} = \frac{C_{\text{FP}} \cdot \pi_0}{C_{\text{FN}} \cdot \pi_1} = \frac{1 \times 0.75}{10 \times 0.25} = 0.30
 \label{eq:roc_slope}
@@ -756,7 +758,7 @@ Recovery works in the opposite direction. Consider an honest vehicle whose trust
 T(k) = \alpha^{k}\, T_{\mathrm{curr}} + \left(1 - \alpha^{k}\right)
 \label{eq:recovery}
 \end{equation}
-With $\alpha = 0.70$, an honest vehicle starting at the degraded boundary ($T_{\text{curr}} = 0.40$) recovers to trusted status within 2 beacons ($T_2 = 0.40(0.49) + 0.51 = 0.706 \ge 0.70$). Even from a heavily penalized score ($T \approx 0.15$) and with realistic live evidence ($E_t = 0.95$), the vehicle is back in trusted status ($T_4 = 0.758 \ge 0.70$) after 4 consecutive honest beacons (0.4~s at 10~Hz), as the step-by-step evaluation in Table~\ref{tab:trust_trajectory} shows.
+From Eq.~(\ref{eq:recovery}) with $\alpha = 0.70$, an honest vehicle starting at the degraded boundary ($T_{\text{curr}} = 0.40$) recovers to trusted status within 2 beacons ($T_2 = 0.40(0.49) + 0.51 = 0.706 \ge 0.70$). Even from a heavily penalized score ($T \approx 0.15$) and with realistic live evidence ($E_t = 0.95$), the vehicle is back in trusted status ($T_4 = 0.758 \ge 0.70$) after 4 consecutive honest beacons (0.4~s at 10~Hz), as the step-by-step evaluation in Table~\ref{tab:trust_trajectory} shows.
 
 Figure~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust decay trajectory from Eq.~(\ref{eq:worked_decay}) against the beacon index, illustrating the progression from Trusted status through the Degraded zone to final quarantine at $T < 0.40$.
 
@@ -765,7 +767,7 @@ Figure~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust deca
 \begin{tikzpicture}
 \begin{axis}[
     width=0.96\columnwidth,
-    height=4.8cm,
+    height=4.2cm,
     xlabel={Beacon index},
     ylabel={Trust score $T_t$},
     xmin=0, xmax=4,
@@ -895,7 +897,7 @@ SVM (RBF Kernel) & 90.03\% & 58.04\% & 42.82\% & 87.82\% & 99.59\% & 0.00\% & $2
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{figures/unified_model_comparison.png}
+\includegraphics[width=0.84\textwidth]{figures/unified_model_comparison.png}
 \caption{Classifier comparison on the audited vehicular telemetry (23,970 samples): Accuracy, F1-Score, Precision, and Recall of representative machine learning models.}
 \label{fig:unified_model_comp}
 \end{figure*}
@@ -930,7 +932,7 @@ Fig.~\ref{fig:feature_importance} details the Gini importance ranking of the 14 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\columnwidth]{figures/unified_feature_importance.png}
+\includegraphics[width=0.90\columnwidth]{figures/unified_feature_importance.png}
 \caption{Relative feature importance across the 14 observable spatio-temporal telemetry attributes for malicious node classification.}
 \label{fig:feature_importance}
 \end{figure}
@@ -1000,9 +1002,9 @@ Control Plane Resilience & Centralized Bottleneck & Cloud Dependent & \textbf{Au
 }
 \end{table}
 
-\begin{figure*}[p]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{figures/ablation_study_analysis.png}
+\includegraphics[width=0.84\textwidth]{figures/ablation_study_analysis.png}
 \caption{Three-Stage Architectural Ablation Study isolating the quantitative contributions of ML, trust, and edge tiers across (A) classification performance, (B) security-critical error rates, (C) IEEE 802.11p wireless channel load, and (D) end-to-end decision latency.}
 \label{fig:ablation_wide}
 \end{figure*}
@@ -1023,9 +1025,9 @@ To evaluate trust stability under realistic wireless delays and deliberate Time-
     \item \textbf{Quarantine Regime for Replayed Packets ($\tau > 1,500$ ms):} A replayed packet lies far from the dead-reckoned position ($|\hat{\mathbf{P}} - \mathbf{P}| > 15.0\,\text{m}$), and within 2 consecutive packets the trust score is below the quarantine threshold ($T < 0.40$).
 \end{itemize}
 
-\begin{figure*}[p]
+\begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{figures/delayed_messages_simulation.png}
+\includegraphics[width=0.85\textwidth]{figures/delayed_messages_simulation.png}
 \caption{Delayed messages simulation and latency sensitivity: (A) computed trust score trajectory under message delivery delay $\tau \in [10, 3000]\,\text{ms}$ with kinematic dead-reckoning compensation, and (B) false alarm rate and missed attack rate across transmission delay boundaries.}
 \label{fig:delay_sim_fig}
 \end{figure*}
@@ -1061,7 +1063,7 @@ For scalability, EdgeTrust-VANET was tested with vehicle densities from 20 to 50
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.94\textwidth]{figures/scalability_urban_vs_rural.png}
+\includegraphics[width=0.85\textwidth]{figures/scalability_urban_vs_rural.png}
 \caption{Network scalability benchmarking up to 500 vehicles: (A) Packet Delivery Ratio (PDR) in Dense Urban Grid vs. Sparse Rural Highway deployments, and (B) embedded edge RSU sub-microsecond latency vs. centralized cloud server backhaul delay.}
 \label{fig:scalability_wide}
 \end{figure*}
@@ -1072,7 +1074,7 @@ The forgetting factor $\alpha$ in Eq.~(\ref{eq:ema_trust}) controls how quickly 
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\columnwidth]{figures/trust_alpha_sensitivity.png}
+\includegraphics[width=0.88\columnwidth]{figures/trust_alpha_sensitivity.png}
 \caption{Pareto optimization of EMA forgetting factor $\alpha$ balancing False Isolation Rate against Attack Detection Delay.}
 \label{fig:alpha_tuning}
 \end{figure}
@@ -1111,7 +1113,6 @@ Table~\ref{tab:failure_cases} details the quantitative metrics across all four a
 % VII. EXPERIMENTAL COMPARISON WITH EXISTING RESEARCH
 % =========================================================
 
-\FloatBarrier
 \section{Experimental Comparison with Existing Research}
 
 To provide a rigorous, head-to-head empirical benchmark, we re-implemented the foundational detection paradigms of leading vehicular security and intrusion detection frameworks and evaluated them across identical simulation traces under our unified 15-attack VeReMi test suite. Evaluating all architectures within the same OMNeT++ / Veins simulation environment eliminates cross-study dataset discrepancies and ensures fair comparison across identical physical propagation, channel contention, and vehicle density conditions:
@@ -1147,7 +1148,7 @@ Deep MLP Neural Network~\cite{alrehan2019machine} & 91.60\% & 89.40\% & 92.10\% 
 \end{tabular}%
 }
 \vspace{2pt}
-\flushleft{\footnotesize $^\dagger$Relay Pruned quantifies the local suppression of invalid multi-hop safety alert and emergency warning relays (conserving 34.2\% bandwidth); single-hop BSMs are evaluated locally upon reception.}
+{\footnotesize\noindent $^\dagger$Relay Pruned quantifies the local suppression of invalid multi-hop safety alert and emergency warning relays (conserving 34.2\% bandwidth); single-hop BSMs are evaluated locally upon reception.\par}
 \end{table*}
 
 The empirical data in Table~\ref{tab:sota_numerical_comp} demonstrates the quantifiable advantages of EdgeTrust-VANET:
@@ -1193,9 +1194,6 @@ With this design the trajectory of an honest commuter stays unlinkable over a lo
 This paper presented \textbf{EdgeTrust-VANET}, a framework for vehicular ad-hoc networks that combines hierarchical trust management across four decentralized tiers with kinematic filtering. Kinematic verification is moved to the vehicle On-Board Units, where physically implausible messages are discarded locally, and this saves 34.2\% of the IEEE 802.11p wireless channel bandwidth. Natively compiled C++ machine learning models enable sub-microsecond ($0.38\,\mu\text{s}$ LR, $5.00\,\mu\text{s}$ AdaBoost) edge inference at Roadside Units with an end-to-end decision latency of $0.38\,\text{ms}$, while Regional Fog nodes and a centralized SDN controller provide multi-RSU consensus and trust-weighted dynamic rerouting. Rigorous empirical validation across 15 VeReMi attack scenarios demonstrates an overall classification accuracy of 97.45\%, an 85.1\% reduction in false positive rate (down to 1.85\%), robust resilience against network latency up to 500~ms, and sustained packet delivery across dense urban (67.49\%) and sparse rural (85.21\%) environments.
 
 Future work will focus on integrating a lightweight permissioned blockchain ledger across Regional Fog nodes to guarantee tamper-proof audit trails for cross-jurisdictional vehicular revocation, as well as extending the framework to Cellular-V2X (C-V2X) 5G NR Sidelink protocols.
-
-% Balance columns on final page
-\balance
 
 % =========================================================
 % REFERENCES
