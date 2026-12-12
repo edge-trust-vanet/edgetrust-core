@@ -18,7 +18,8 @@ ATTACKS = {0: 'Benign', 1: 'ConstPosOffset', 2: 'RandomPosOffset', 3: 'PosMirror
            5: 'RandomSpeedOffset', 6: 'ZeroSpeedReport', 7: 'SuddenStop', 8: 'SuddenConstSpeed',
            9: 'ReversedHeading', 10: 'FeignedBraking', 11: 'AccelMultiplication', 12: 'DoSFlood',
            13: 'SybilPhantom', 14: 'DataReplay', 15: 'TimeDelay', 16: 'Blackhole'}
-SCENARIO = {'Sparse': 'sparse_16veh', 'Medium': 'medium_70veh', 'Dense': 'dense_220veh', 'RushHour': 'rushhour_202veh'}
+# config name -> traffic file; note that the *_Medium configs use the 16-vehicle file and *_Sparse the 70-vehicle file
+SCENARIO = {'Sparse': 'veh70', 'Medium': 'veh16', 'Dense': 'veh220', 'RushHour': 'rushhour_veh202'}
 
 
 def main():

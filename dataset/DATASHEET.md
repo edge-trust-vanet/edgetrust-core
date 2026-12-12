@@ -23,12 +23,14 @@ detectors can be trained and tested on the same attack catalogue and receiver ge
 Both splits use identical settings apart from the simulated time. OMNeT++ derives the random
 number seeds from the repetition number, so the two splits share no run.
 
-| `scenario` value | SUMO launch file | Vehicles |
-|---|---|---|
-| `sparse_16veh` | `fourway_sparse.launchd.xml` | 16 |
-| `medium_70veh` | `fourway.launchd.xml` | 70 |
-| `rushhour_202veh` | `fourway_rush_hour.launchd.xml` | ≈202 |
-| `dense_220veh` | `fourway_dense.launchd.xml` | ≈220 |
+| `scenario` value | Configs | SUMO launch file | Vehicles |
+|---|---|---|---|
+| `veh16` | `*_Medium` | `fourway.launchd.xml` | 16 |
+| `veh70` | `*_Sparse` | `fourway_sparse.launchd.xml` | 70 |
+| `rushhour_veh202` | `*_RushHour` | `fourway_rush_hour.launchd.xml` | ≈202 |
+| `veh220` | `*_Dense` | `fourway_dense.launchd.xml` | ≈220 |
+
+The config names are historical: `*_Medium` uses the smallest traffic file.
 
 ## Columns
 | Column | Meaning |
@@ -88,9 +90,13 @@ python3 scripts/build_veins_dataset.py
 ```
 
 ## Leakage controls
-`edgetrust-ml/scripts/sim_leakage_check.py`: no identifier or label column is a feature; the
-strongest single feature (beacon interval) has ROC-AUC 63.6% on the evaluation runs; Random Forest
-trained on shuffled labels, leave-one-scenario-out, reaches 0.05–0.79% F1.
+- No identifier, time, or label column is a model feature.
+- `scripts/veins_dataset_leakage.py` → [`leakage_check.json`](leakage_check.json): the train and eval
+  splits share no run; the strongest single feature (beacon interval) has ROC-AUC 70.9% (train) and
+  63.6% (eval); Random Forest trained on the train split with shuffled labels reaches 0.17% F1 on the
+  eval split.
+- `edgetrust-ml/scripts/sim_leakage_check.py`: shuffled labels, leave-one-scenario-out on the eval
+  runs, 0.05–0.79% F1.
 
 ## Known limitations
 - Simulated, one small intersection map, one radio configuration, no channel congestion.
@@ -99,6 +105,8 @@ trained on shuffled labels, leave-one-scenario-out, reaches 0.05–0.79% F1.
   show it.
 - FeignedBraking, AccelMultiplication and ReversedHeading change only BSM fields that the feature
   set does not read; they are undetectable with these features.
+- Class balance: DoSFlood senders transmit 16 beacons/s, so DoSFlood rows are about half of all
+  malicious rows; weight or subsample per attack if a balanced attack mix is needed.
 - Streams are short (median 16 messages per stream in the evaluation runs); no pseudonym changes.
 - Labels are per sender: every BSM of an attacker is labelled malicious, including BSMs whose
   content an attack such as Blackhole leaves unchanged.
