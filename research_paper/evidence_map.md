@@ -60,3 +60,16 @@ Every table, figure and headline number in `EdgeTrust_VANET_IEEE_Access.tex` map
 | Related-work numbers (12% FAR, 23.5 ms, 50 MB, 8 beacons, 1.2-4.5 ms ECDSA) | No supporting citation | Removed |
 | OBU < 1.2 us, < 2 KB RAM on Cortex-R5 | Never measured | Removed |
 | 15 references marked UNVERIFIED | Checked against Crossref | 9 replaced by verified records, 6 removed |
+
+## Simulator-trained models, VeReMi Extension and cross-dataset transfer
+
+| Paper item | Script | Output |
+|---|---|---|
+| Table `tab:simtrain` (leave-one-scenario-out, leave-one-seed-out, mixed), per-scenario F1/FAR in Section `sec:simtrain` | `edgetrust-ml/scripts/sim_training.py` | `edgetrust-ml/results/sim_training.json` (`summary`, `leave_one_scenario_out`) |
+| Last two columns of `tab:sim_attack` (Veins-trained RF/LightGBM, LOSO) | `edgetrust-ml/scripts/sim_training.py` | `sim_training.json` → `flagged_pct_by_attack.leave_one_scenario_out` |
+| Timing-feature medians per attack (0.06 s, 4 s, 0.69, 0.6, 3.0 s) | `load_sim()` in `sim_training.py`, `groupby('attack_type').median()` | computed from `edgetrust-core/results/raw/simulation/*/seed_*/rsu_messages.csv.gz` |
+| Veins leakage controls (shuffled-label LOSO F1 0.05–0.79%, beacon interval AUC 63.6%) | `edgetrust-ml/scripts/sim_leakage_check.py` | `edgetrust-ml/results/sim_leakage_check.json` |
+| VeReMi Extension messages, streams, vehicles | `edgetrust-ml/scripts/extract_veremi_extension.py` on `MixAll_0024` | stdout; `data/veremi_extension_mixall.csv.gz` (not committed) |
+| VeReMi Extension within-dataset F1, per-attack flag rates, shuffled control | `edgetrust-ml/scripts/veremi_extension_training.py` | `edgetrust-ml/results/veremi_extension.json` |
+| Table `tab:cross` | `edgetrust-ml/scripts/cross_dataset.py` | `edgetrust-ml/results/cross_dataset.json` |
+| EdgeTrust-Veins dataset, datasheet, manifest | `edgetrust-core/scripts/build_veins_dataset.py` | `edgetrust-core/dataset/manifest.json`, `dataset/DATASHEET.md` |

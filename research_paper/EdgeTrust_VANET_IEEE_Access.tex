@@ -82,7 +82,7 @@
 % =========================================================
 
 \begin{abstract}
-Cryptographic signatures in vehicular ad-hoc networks (VANETs) authenticate the sender of a basic safety message but not the truth of its content. We study an edge design for detecting falsified beacons in which a roadside unit (RSU) runs a compiled classifier on ten features observable from the current and previous message of a sender and smooths the result with an exponential moving average (EMA) trust score. We first audit an earlier version of this work. Three trust attributes in its dataset encoded the label, and part of the data was synthetic. We rebuild the dataset from public VeReMi traces (244,562 messages, 650 trajectories) and split it by trajectory. Over five seeds, Random Forest reaches an F1-score of 96.7\% $\pm$ 0.5\% with a 0.28\% false alarm rate. Tuned on validation trajectories, the trust layer lowers the share of benign senders ever flagged from 5.6\% to 2.6\% and adds 0.35 messages of detection delay. Compiled C++ inference takes 17~ns (logistic regression), 62~ns (AdaBoost), and 15.5~$\mu$s (Random Forest) per message. We then run the VeReMi-trained models on messages logged in 20 OMNeT++/Veins/SUMO runs with 16 attack types. F1 falls to 22--37\%. Position and speed offsets are still detected, while replay, Sybil, flooding, and braking attacks are not. We report this transfer gap as the main limitation of offline misbehavior benchmarks, and we release all code, data, and raw logs.
+Cryptographic signatures in vehicular ad-hoc networks (VANETs) authenticate the sender of a basic safety message but not the truth of its content. We study an edge design in which a roadside unit (RSU) classifies each received beacon from ten features of the current and previous message of its sender and smooths the result with an exponential moving average (EMA) trust score. An audit of an earlier version of this work found label-encoding trust attributes and synthetic records, so we rebuilt the evaluation on public VeReMi traces split by trajectory. Over five seeds, Random Forest reaches 96.7\% $\pm$ 0.5\% F1 with a 0.28\% false alarm rate, and the trust layer lowers the share of benign senders ever flagged from 5.6\% to 2.6\%. Compiled C++ inference takes 17~ns to 15.5~$\mu$s per message. Scored on RSU logs from OMNeT++/Veins/SUMO runs with 16 attack types, the VeReMi-trained models reach only 22--37\% F1 and miss replay, Sybil, flooding, and blackhole attacks. Trained on the simulator logs and tested on an unseen traffic scenario, the same features reach 85.8\% $\pm$ 4.6\% F1 and detect these attacks in 90--100\% of their messages. On VeReMi Extension, with 19 attack types, Random Forest reaches 90.1\% F1. No model transfers between the three datasets (off-diagonal F1 at most 77.6\%). Detectors therefore need training data that match the deployment. We release the code and EdgeTrust-Veins, a documented simulated RSU dataset.
 \end{abstract}
 
 \begin{keywords}
@@ -108,6 +108,9 @@ This paper makes the following contributions:
     \item A measured evaluation of the EMA trust layer. The forgetting factor and threshold are tuned on validation trajectories and scored on held-out trajectories (Section~\ref{sec:trust_results}).
     \item Latency and code size of models compiled to dependency-free C++, checked against the scikit-learn predictions (Section~\ref{sec:cpp}).
     \item A transfer test in which VeReMi-trained models score messages logged by RSUs in 20 OMNeT++/Veins/SUMO runs. The test shows a large gap between offline and simulated performance, and we explain it with the feature distributions and a feature-subset ablation (Section~\ref{sec:sim_results}).
+    \item Models trained on the simulator logs and tested on held-out scenarios and seeds, which show that the gap is caused by the training data rather than by the features (Section~\ref{sec:simtrain}).
+    \item A benchmark on VeReMi Extension and a cross-dataset matrix over VeReMi v1, VeReMi Extension, and our Veins logs (Section~\ref{sec:cross}).
+    \item EdgeTrust-Veins, a simulated RSU message dataset with 16 attack types in four traffic densities, released with a datasheet, a manifest with checksums, and the commands that regenerate it.
 \end{itemize}
 The fog consensus and SDN routing tiers are described as design only (Section~\ref{sec:architecture}). We report no performance figures for them, because we could not yet produce reproducible logs that isolate their effect.
 
@@ -626,33 +629,37 @@ Table~\ref{tab:sim} and Fig.~\ref{fig:sim} show the results. On the simulator lo
 \caption{Simulated Attacks and Share of Their Messages Flagged (All 20 Runs Pooled, \%)}
 \label{tab:sim_attack}
 \footnotesize
-\begin{tabular}{lL{6.4cm}rccccc}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lL{5.0cm}rccccccc}
 \toprule
-Attack & Falsification in the transmitted BSM & Messages & RF & DT & LightGBM & Rule & Rule+RF+trust \\
+ & & & \multicolumn{3}{c}{Trained on VeReMi v1} & & & \multicolumn{2}{c}{Trained on Veins$^\ast$} \\
+\cmidrule(lr){4-6}\cmidrule(lr){9-10}
+Attack & Falsification in the transmitted BSM & Messages & RF & DT & LGBM & Rule & Rule+RF+trust & RF & LGBM \\
 \midrule
-Const.\ speed offset & speed $+12$ m/s & 3,603 & 99.3 & 99.3 & 99.2 & 99.4 & 99.4 \\
-Random pos.\ offset & position $\pm$(20--69) m per axis, new each beacon & 2,172 & 97.8 & 97.7 & 97.2 & 97.2 & 99.0 \\
-Sudden const.\ speed & speed frozen at its value at attack onset & 3,344 & 83.5 & 90.3 & 88.5 & 23.4 & 85.7 \\
-Random speed offset & speed $\pm$(4--8) m/s, new each beacon & 2,599 & 62.5 & 71.3 & 69.2 & 18.2 & 79.1 \\
-Const.\ pos.\ offset & position $+(\pm 28, \pm 22)$ m, speed 0 & 2,476 & 43.6 & 40.8 & 44.8 & 35.4 & 45.0 \\
-Zero speed report & speed 0 & 2,491 & 35.9 & 32.4 & 36.4 & 30.2 & 35.6 \\
-Position mirroring & position 16 m perpendicular to heading & 2,225 & 9.3 & 12.2 & 9.8 & 3.5 & 4.3 \\
-Feigned braking & acceleration field inverted and amplified & 2,140 & 5.4 & 10.0 & 7.4 & 0.1 & 0.1 \\
-Accel.\ multiplication & acceleration field $\times 3.5$ & 2,327 & 5.3 & 8.4 & 7.0 & 0.0 & 0.0 \\
-Data replay & content of the beacon sent three beacons earlier & 3,206 & 5.2 & 11.0 & 10.9 & 2.9 & 2.9 \\
-Time delay & delayed timestamp & 4,245 & 5.1 & 9.3 & 10.0 & 0.0 & 0.0 \\
-Reversed heading & heading $+180^\circ$ & 2,901 & 4.9 & 9.2 & 7.3 & 0.1 & 0.1 \\
-Blackhole & 70\% of own beacons not sent & 678 & 2.6 & 34.5 & 3.0 & 0.0 & 0.0 \\
-DoS flooding & beacon rate 16 Hz instead of 1 Hz & 23,060 & 2.3 & 2.3 & 2.3 & 2.6 & 2.6 \\
-Sudden stop & position frozen, speed 0 & 2,697 & 1.3 & 1.7 & 0.7 & 1.7 & 1.7 \\
-Sybil phantom & four rotating identities, position jitter of 3--5.5 m & 2,829 & 0.0 & 9.2 & 0.2 & 1.2 & 1.2 \\
+Const.\ speed offset & speed $+12$ m/s & 3,603 & 99.3 & 99.3 & 99.2 & 99.4 & 99.4 & 100.0 & 100.0 \\
+Random pos.\ offset & position $\pm$(20--69) m per axis, new each beacon & 2,172 & 97.8 & 97.7 & 97.2 & 97.2 & 99.0 & 99.7 & 99.8 \\
+Sudden const.\ speed & speed frozen at its value at attack onset & 3,344 & 83.5 & 90.3 & 88.5 & 23.4 & 85.7 & 89.5 & 96.6 \\
+Random speed offset & speed $\pm$(4--8) m/s, new each beacon & 2,599 & 62.5 & 71.3 & 69.2 & 18.2 & 79.1 & 87.5 & 86.5 \\
+Const.\ pos.\ offset & position $+(\pm 28, \pm 22)$ m, speed 0 & 2,476 & 43.6 & 40.8 & 44.8 & 35.4 & 45.0 & 84.4 & 91.8 \\
+Zero speed report & speed 0 & 2,491 & 35.9 & 32.4 & 36.4 & 30.2 & 35.6 & 55.0 & 54.2 \\
+Position mirroring & position 16 m perpendicular to heading & 2,225 & 9.3 & 12.2 & 9.8 & 3.5 & 4.3 & 26.8 & 61.7 \\
+Feigned braking & acceleration field inverted and amplified & 2,140 & 5.4 & 10.0 & 7.4 & 0.1 & 0.1 & 0.2 & 0.1 \\
+Accel.\ multiplication & acceleration field $\times 3.5$ & 2,327 & 5.3 & 8.4 & 7.0 & 0.0 & 0.0 & 0.1 & 0.0 \\
+Data replay & content of the beacon sent three beacons earlier & 3,206 & 5.2 & 11.0 & 10.9 & 2.9 & 2.9 & 100.0 & 99.8 \\
+Time delay & delayed timestamp & 4,245 & 5.1 & 9.3 & 10.0 & 0.0 & 0.0 & 99.6 & 99.4 \\
+Reversed heading & heading $+180^\circ$ & 2,901 & 4.9 & 9.2 & 7.3 & 0.1 & 0.1 & 0.0 & 0.1 \\
+Blackhole & 70\% of own beacons not sent & 678 & 2.6 & 34.5 & 3.0 & 0.0 & 0.0 & 91.6 & 90.7 \\
+DoS flooding & beacon rate 16 Hz instead of 1 Hz & 23,060 & 2.3 & 2.3 & 2.3 & 2.6 & 2.6 & 99.7 & 99.7 \\
+Sudden stop & position frozen, speed 0 & 2,697 & 1.3 & 1.7 & 0.7 & 1.7 & 1.7 & 53.8 & 83.1 \\
+Sybil phantom & four rotating identities, position jitter of 3--5.5 m & 2,829 & 0.0 & 9.2 & 0.2 & 1.2 & 1.2 & 94.6 & 96.3 \\
 \midrule
-Benign & -- & 128,866 & 5.2 & 8.0 & 6.1 & 0.0 & 0.0 \\
+Benign & -- & 128,866 & 5.2 & 8.0 & 6.1 & 0.0 & 0.0 & 0.3 & 0.4 \\
 \bottomrule
+\multicolumn{10}{l}{\scriptsize $^\ast$Leave-one-scenario-out: each scenario is scored by models trained on the other three (Section~\ref{sec:simtrain}).} \\
 \end{tabular}
 \end{table*}
 
-Table~\ref{tab:sim_attack} explains part of the gap. Attacks that create position or speed jumps are detected: constant and random speed offsets, random position offsets, and sudden constant speed. Of the 16 simulated attacks, 7 are flagged no more often than benign messages (5.2\%), and 2 more are within 0.2 points of that rate. Replay, time delay, Sybil phantoms, blackhole, and flooding leave single-message kinematics plausible, and VeReMi v1 contains no examples of them. Detecting them would require features over several messages or several senders, such as timing, sequence numbers, or neighbour consistency.
+Table~\ref{tab:sim_attack} explains part of the gap. Attacks that create position or speed jumps are detected: constant and random speed offsets, random position offsets, and sudden constant speed. Of the 16 simulated attacks, 7 are flagged no more often than benign messages (5.2\%), and 2 more are within 0.2 points of that rate. Replay, time delay, Sybil phantoms, blackhole, and flooding leave single-message kinematics plausible, and VeReMi v1 contains no examples of them. They do change the timing features, which VeReMi-trained models have learned to ignore. Section~\ref{sec:simtrain} shows that models trained on Veins data detect them.
 
 The feature distributions also differ. The median benign speed is 12.9~m/s in VeReMi but 0.1~m/s at our intersection, where most vehicles wait at the traffic light. The median received power is $-38.5$~dBm in VeReMi and $-71.2$~dBm at our RSUs. Claimed distance, the second most important feature, is measured from a moving vehicle in VeReMi and from a fixed RSU with an 85~m range in our scenario. Its median for malicious messages is 359~m in VeReMi and 42~m in our logs, essentially the same as for benign messages. The VeReMi models have therefore learned a feature that does not carry over to RSU-based reception. Fig.~\ref{fig:shift} shows the distributions. Two further effects come from the feature definitions. The acceleration feature is computed from successive reported speeds and not from the acceleration field of the BSM, so attacks that falsify only that field (feigned braking, acceleration multiplication) cannot be seen by construction. As in VeReMi, which has no separate heading field, the heading is derived from the reported velocity vector. The reversed-heading attack changes only the heading field, so it is also invisible by construction.
 
@@ -672,7 +679,7 @@ To find which features the result depends on, we retrained Random Forest on feat
 \caption{Random Forest Retrained on Feature Subsets (Five Seeds, Mean $\pm$ SD, \%)}
 \label{tab:ablation}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{lcccc}
 \toprule
  & \multicolumn{2}{c}{VeReMi test} & \multicolumn{2}{c}{Veins (20 runs)} \\
@@ -692,6 +699,73 @@ Radio and timing only (4) & 0.4 $\pm$ 0.2 & 47.9 $\pm$ 1.5 & 1.0 $\pm$ 2.1 & 0.1
 
 The scalar files also record channel statistics. Channel busy time grows from 0.07\% (16 vehicles) to 0.72\% (220 vehicles), and SNIR-related losses grow from 765 to 240,628 per run. Thus the channel was not congested in any scenario, and our runs say nothing about saturated channels.
 
+\subsection{Training on Simulator Data}
+\label{sec:simtrain}
+To test whether the gap comes from the training data or from the features, we trained the same models, with the same ten features and hyperparameters, on the Veins RSU logs. Three protocols were used. In leave-one-scenario-out, models are trained on three traffic scenarios and tested on the fourth, so neither the traffic nor any vehicle of the test runs is seen in training. In leave-one-seed-out, they are trained on four of the five seeds of every scenario and tested on the fifth. The mixed protocol adds all VeReMi messages to the training data of leave-one-scenario-out. Table~\ref{tab:simtrain} gives the results.
+
+\begin{table}[htbp]
+\centering
+\caption{Models Trained on Veins RSU Logs, Tested on Held-Out Veins Runs (Mean $\pm$ SD over Folds, \%)}
+\label{tab:simtrain}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llccc}
+\toprule
+Protocol & Model & F1 & Recall & FAR \\
+\midrule
+VeReMi-trained (ref.) & RF & 32.8 $\pm$ 0.1 & -- & 4.8 $\pm$ 0.3 \\
+\midrule
+Scenario held out & RF & 85.8 $\pm$ 4.6 & 77.3 $\pm$ 4.2 & 1.29 $\pm$ 2.27 \\
+ & DT & 85.3 $\pm$ 3.8 & 76.5 $\pm$ 3.4 & 1.28 $\pm$ 2.16 \\
+ & LightGBM & 88.1 $\pm$ 3.8 & 81.1 $\pm$ 3.1 & 1.36 $\pm$ 2.15 \\
+\midrule
+Seed held out & RF & 87.9 $\pm$ 3.3 & 78.7 $\pm$ 5.3 & 0.10 $\pm$ 0.05 \\
+ & DT & 87.5 $\pm$ 3.0 & 78.2 $\pm$ 4.8 & 0.17 $\pm$ 0.06 \\
+ & LightGBM & 90.3 $\pm$ 2.1 & 82.6 $\pm$ 3.5 & 0.16 $\pm$ 0.04 \\
+\midrule
+Mixed (VeReMi+Veins), & RF & 84.0 $\pm$ 5.6 & 74.4 $\pm$ 5.4 & 1.22 $\pm$ 2.19 \\
+scenario held out & DT & 83.2 $\pm$ 4.6 & 72.8 $\pm$ 5.0 & 0.96 $\pm$ 1.37 \\
+ & LightGBM & 88.1 $\pm$ 2.4 & 80.0 $\pm$ 2.8 & 0.68 $\pm$ 0.95 \\
+\bottomrule
+\multicolumn{5}{l}{\scriptsize Reference: RF trained on VeReMi, scored on all 20 runs (Table~\ref{tab:ablation}).} \\
+\end{tabular}
+\end{table}
+
+Trained on Veins data, Random Forest reaches 85.8\% F1 on unseen scenarios, against 32.8\% when trained on VeReMi. Per held-out scenario, F1 is 89.4\% (220 vehicles), 89.2\% (rush hour), 84.7\% (70 vehicles), and 79.7\% (16 vehicles). The large standard deviation of the FAR comes from the 16-vehicle scenario alone (4.7\%); in the other three scenarios it is 0.14--0.20\%. Adding VeReMi to the training data does not help Random Forest, which loses 1.8 F1 points.
+
+The last two columns of Table~\ref{tab:sim_attack} show which attacks become detectable. Flooding, data replay, time delay, Sybil phantoms, and blackhole go from 0--5\% to 90--100\% of messages flagged. They are detected through the timing features. A flooding sender's beacon interval falls to 0.06~s (median), and each Sybil identity is heard every 4~s with a drop ratio of 0.69, because the attacker rotates four identities. A blackhole sender's drop ratio is 0.6. Replayed and delayed beacons arrive 3.0~s after their timestamp. The last case reflects how our simulator implements these two attacks: an attacker that forged fresh timestamps would not be caught by this feature. Feigned braking, acceleration multiplication, and reversed heading stay below 0.2\% in every protocol. They falsify only BSM fields that none of our features read (Section~\ref{sec:sim_results}). Zero-speed reports and sudden stops are partly detected (54--83\%).
+
+Two controls guard against leakage in this setting. No identifier, sequence number, time, or label column is a model input. A Random Forest trained on shuffled labels with leave-one-scenario-out reaches only 0.05--0.79\% F1, and the strongest single feature, the beacon interval, has a ROC-AUC of 63.6\%.
+
+\subsection{VeReMi Extension and Cross-Dataset Transfer}
+\label{sec:cross}
+VeReMi Extension~\cite{kamel2020veremi} is a second public Veins dataset with 19 attack types, including replay, delayed messages, three kinds of DoS, and four Sybil variants. We used its MixAll trace of one simulated hour on the LuST scenario (archive \texttt{MixAll\_0024}), which contains all 19 attacks. With the same feature extractor, streams keyed by receiver and sender pseudonym, and labels taken from the attacker type of the sending vehicle, it yields 157,531 messages (65,052 malicious) from 610 vehicles in 16,987 streams. VeReMi Extension logs no received signal strength, so the comparison below uses the other nine features.
+
+Within VeReMi Extension, with sender vehicles disjoint between training and test sets over five seeds, Random Forest reaches 90.1\% $\pm$ 2.2\% F1, 86.6\% recall, and a FAR of 3.4\% $\pm$ 0.9\%. LightGBM (89.8\%) and the decision tree (89.2\%) are close. A Random Forest trained on shuffled labels reaches 2.1\% F1. The attacks flagged least often are the constant position offset (7.3\% of messages), replay with Sybil (61.0\%), grid Sybil (72.3\%), DoS with disruptive Sybil (75.1\%), data replay (76.1\%), and eventual stop (80.2\%). The other 13 attacks are flagged in more than 95\% of their messages.
+
+Table~\ref{tab:cross} trains Random Forest on each of the three datasets and tests it on all three. On the diagonal, the test data are held-out vehicles (VeReMi v1, VeReMi Extension) or a held-out scenario (Veins). No model transfers. Off the diagonal, F1 is at most 77.6\%, and the FAR is 9.9--72.3\%. Models trained on Veins flag almost every attacker in the VeReMi datasets (recall 97--98\%), but also 70--72\% of benign messages. Even the two VeReMi datasets, both simulated with Veins on the same LuST map, do not transfer well to each other. A detector trained on one simulator configuration should therefore not be expected to work on another; training data must match the deployment.
+
+\begin{table}[htbp]
+\centering
+\caption{Random Forest Trained on One Dataset and Tested on Each (Nine Shared Features, Five Seeds, F1 / FAR in \%)}
+\label{tab:cross}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+ & \multicolumn{3}{c}{Tested on} \\
+\cmidrule(lr){2-4}
+Trained on & VeReMi v1 & VeReMi Ext. & Veins \\
+\midrule
+VeReMi v1 & \textbf{93.5} / 1.4 & 77.6 / 18.5 & 32.9 / 9.9 \\
+VeReMi Ext. & 68.9 / 18.9 & \textbf{90.1} / 3.4 & 57.4 / 53.8 \\
+Veins & 41.6 / 72.3 & 65.3 / 70.4 & \textbf{83.7} / 1.4 \\
+\bottomrule
+\multicolumn{4}{l}{\scriptsize Diagonal: held-out vehicles (VeReMi) or held-out scenario (Veins).} \\
+\multicolumn{4}{l}{\scriptsize Without signal strength, VeReMi v1 F1 is 93.5\% (96.7\% with all ten).} \\
+\end{tabular}
+\end{table}
+
 \section{Practical Considerations}
 \label{sec:practical}
 \subsection{RSU Compute Budget}
@@ -705,11 +779,11 @@ Streams are keyed by the sender identifier. When a vehicle changes its pseudonym
 
 \section{Discussion and Limitations}
 \label{sec:limitations}
-The results support three conclusions. On VeReMi, ten causal features with trajectory splits give an F1-score of about 96.7\% without label leakage. An EMA trust layer, with parameters tuned on validation data, mainly reduces the number of benign senders that are ever flagged. Compiled tree models cost between 24~ns and 16~$\mu$s per message. These numbers do not carry over to a different simulator, attack set, and receiver geometry. The limitations of this study are as follows:
+The results support three conclusions. On VeReMi, ten causal features with trajectory splits give an F1-score of about 96.7\% without label leakage. An EMA trust layer, with parameters tuned on validation data, mainly reduces the number of benign senders that are ever flagged. Compiled tree models cost between 24~ns and 16~$\mu$s per message. These numbers do not carry over to a different simulator, attack set, and receiver geometry, in either direction. Trained on data from the target simulator, the same ten features detect most attacks, including the timing-based ones. The limitations of this study are as follows:
 \begin{itemize}
-    \item Simulation only. All data come from simulators: VeReMi (Veins on LuST) and our own Veins/SUMO intersection. No field data were used.
-    \item Dataset size and scope. We use one repetition of VeReMi v1, with five position-falsification attacks. The VeReMi extension~\cite{kamel2020veremi} and other maps were not used, and cross-map validation remains open.
-    \item Training data for the simulator test. The models were not retrained on any simulator data. Training on a mixture of sources, or adapting the features to RSU geometry, may close part of the gap. We report the gap as measured.
+    \item Simulation only. All data come from simulators: VeReMi and VeReMi Extension (Veins on LuST) and our own Veins/SUMO intersection. No field data were used.
+    \item Dataset size and scope. We use one repetition of VeReMi v1 and one hour (one archive) of VeReMi Extension. Our Veins data come from one small intersection map, so cross-map validation of the Veins-trained models remains open.
+    \item Simulator artefacts. Replayed and delayed beacons in our simulator arrive exactly 3.0~s after their timestamp, which the Veins-trained models exploit. Feigned braking, acceleration multiplication, and reversed heading falsify fields that no feature reads and remain undetected.
     \item RSU coverage. With an 85~m range and four RSUs, each sender is seen for only a few beacons per RSU, which limits the trust layer. Trust is not passed between RSUs in our evaluation.
     \item Pseudonym changes. Streams are keyed by sender identifier. Pseudonym changes would reset the trust state and were not simulated.
     \item Binary classification. The models separate malicious from benign messages and do not identify the attack type.
@@ -717,15 +791,15 @@ The results support three conclusions. On VeReMi, ten causal features with traje
     \item Kinematic rule. Its thresholds were set by hand and were not tuned on the test data. The receiver-side filtering counter in our OMNeT++ code recorded no filtered packets in these runs, so we make no claim about reduced channel load.
 \end{itemize}
 
-Threats to validity. The hyperparameters of the classifiers were fixed in advance and not tuned, so they could be improved, but the test data were never used for any choice. Only the trust parameters were selected, on validation trajectories. Five seeds give an estimate of variance, but not a tight one, and we report standard deviations throughout. For DoS flooding and blackhole, the attack lies in the traffic pattern and not in the content of individual messages, so per-message labels are a weak target for these two attacks. Both datasets come from simulators, each with one map, so all conclusions are about simulated traffic.
+Threats to validity. The hyperparameters of the classifiers were fixed in advance and not tuned, so they could be improved, but the test data were never used for any choice. Only the trust parameters were selected, on validation trajectories. Five seeds give an estimate of variance, but not a tight one, and we report standard deviations throughout. For DoS flooding and blackhole, the attack lies in the traffic pattern and not in the content of individual messages, so per-message labels are a weak target for these two attacks. All three datasets come from simulators, and our Veins data use one map, so all conclusions are about simulated traffic.
 
 \section{Conclusion}
 \label{sec:conclusion}
-We audited and rebuilt the EdgeTrust-VANET evaluation. After removing the leaking trust attributes and the synthetic records, ten causal features from public VeReMi traces give a Random Forest F1-score of 96.7\% $\pm$ 0.5\% on unseen trajectories. A validation-tuned EMA trust layer halves the share of benign senders that are ever flagged, and compiled decision trees cost about 24~ns per message. When the same models score messages logged by RSUs in 20 Veins/SUMO runs with 16 attack types, F1 falls to 22--37\%. The models detect position and speed offsets and miss replay, Sybil, flooding, and braking attacks. Future work will train and test on several simulators and maps, add multi-message and neighbour-consistency features, run the classifier inside the RSU application during simulation, and evaluate trust sharing between RSUs and fog nodes with logged experiments.
+We audited and rebuilt the EdgeTrust-VANET evaluation. After removing the leaking trust attributes and the synthetic records, ten causal features from public VeReMi traces give a Random Forest F1-score of 96.7\% $\pm$ 0.5\% on unseen trajectories. A validation-tuned EMA trust layer halves the share of benign senders that are ever flagged, and compiled decision trees cost about 24~ns per message. When the same models score messages logged by RSUs in Veins/SUMO runs with 16 attack types, F1 falls to 22--37\%. Trained on those logs and tested on an unseen traffic scenario, the same features reach 85.8\% F1 and detect replay, delay, Sybil, flooding, and blackhole attacks. On VeReMi Extension they reach 90.1\% F1, but no model transfers between the three datasets. Misbehavior detectors should therefore be trained on data that match the deployment, and offline scores on one dataset say little about another. Future work will use several maps and radio configurations, add features for the acceleration and heading fields and for neighbour consistency, run the classifier inside the RSU application during simulation, and evaluate trust sharing between RSUs and fog nodes with logged experiments.
 
 \section*{Data and Code Availability}
 \label{sec:availability}
-All code, the corrected dataset with its manifest (SHA-256 \texttt{fec3c82e\ldots22424}), raw per-seed predictions, raw simulator message logs and scalar files, and the scripts that produce every table and figure in this paper are available at \url{https://github.com/edge-trust-vanet/edgetrust-ml} (commit \texttt{\mlcommit}) and \url{https://github.com/edge-trust-vanet/edgetrust-core} (commit \texttt{\corecommit}). An evidence map in the core repository links each table, figure, and number to the script and output file that produce it. VeReMi is available from its authors~\cite{veremi}.
+All code, the corrected dataset with its manifest (SHA-256 \texttt{fec3c82e\ldots22424}), raw per-seed predictions, raw simulator message logs and scalar files, and the scripts that produce every table and figure in this paper are available at \url{https://github.com/edge-trust-vanet/edgetrust-ml} (commit \texttt{\mlcommit}) and \url{https://github.com/edge-trust-vanet/edgetrust-core} (commit \texttt{\corecommit}). An evidence map in the core repository links each table, figure, and number to the script and output file that produce it. VeReMi and VeReMi Extension are available from their authors~\cite{veremi, kamel2020veremi}. The EdgeTrust-Veins dataset, its datasheet, and its manifest are in the \texttt{dataset} folder of the core repository, and the data file can be regenerated with the scripts listed there.
 
 \section*{Acknowledgment}
 The authors used an AI coding assistant (Devin, Cognition AI) to help audit the earlier code and manuscript, implement the corrected data pipeline and evaluation scripts, run the experiments, and draft the revised text. The authors reviewed all code, results, and text and take full responsibility for the content of this paper.
