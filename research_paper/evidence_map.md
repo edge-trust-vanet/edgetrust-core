@@ -19,12 +19,27 @@ Every table, figure and headline number in `EdgeTrust_VANET_IEEE_Access.tex` map
 | Sim setup (Sec. V-D) | 4 scenarios x 5 seeds, 120 s, p_mal = 0.25, 16 attacks | `core/scripts/run_simulation_campaign.sh`, `core/experiments/evaluation/fourway.ini` (`Eval_*`) | `core/results/raw/simulation/<config>/seed_<r>/` | configuration |
 | Table VI, Fig. 7 (sim transfer) | F1/FAR per scenario and mode | `core/scripts/evaluate_simulation.py` | `core/results/simulation_evaluation.json`, `core/results/simulation_detection_by_density.png` | measured (simulation) |
 | Never-flagged attacker streams 40.7% / 71.1% | sums of `delay_*` over all runs | `core/scripts/evaluate_simulation.py` | `core/results/simulation_evaluation.json` (`configs.*.runs[*].models.Random_Forest.delay_*`) | measured (simulation) |
-| Table VII (per simulated attack) | RF flagged % | `core/scripts/evaluate_simulation.py` | `core/results/simulation_evaluation.json` (`random_forest_flagged_pct_by_attack`) | measured (simulation) |
+| Table `tab:sim_attack` (per simulated attack) | messages and flagged % for RF, DT, LightGBM, rule, rule+RF+trust; falsification column | `core/scripts/evaluate_simulation.py`; falsification read from `EdgeTrustVehicleApp.cc` attack switch | `core/results/simulation_evaluation.json` (`flagged_pct_by_attack`, `messages_by_attack`) | measured (simulation) |
 | Feature shift medians (Sec. V-D) | speed 12.9 vs 0.1 m/s, RSSI -38.5 vs -71.2 dBm, claimed distance 359 vs 42 m | medians of `ml/data/edgetrust_dataset.csv.gz` and `core/results/raw/simulation/*/*/rsu_messages.csv.gz` | same | measured |
 | Channel statistics (Sec. V-D) | busy 0.07-0.72%, SNIR losses 765-240,628 | `core/scripts/evaluate_simulation.py::network_stats` | `core/results/simulation_evaluation.json` (`configs.*.network`) | measured (simulation scalars) |
 | Eq. (5), Fig. 2 (trust decay) | 0.730, 0.541, 0.409, 0.316 | arithmetic of Eq. (3) | `figures/trust_decay_trajectory.tex` (pre-rendered) | illustrative, labelled as such |
 | Fig. 1 (architecture) | design diagram | - | `figures/architecture_4tier.png` | design; tiers 3-4 not evaluated |
 | Kinematic thresholds | 50 m/s, 8 m/s^2, 90 deg, 3.54 m | `core/scripts/evaluate_simulation.py` (`V_MAX`, `A_MAX`, `HEADING_MAX`, `EPS_D`) | source code | hand-set parameters |
+| Table `tab:notation` | symbols, selected alpha/T_block, rule limits, 85 m | `ml/results/trust_evaluation.json` (`selected`), `core/scripts/evaluate_simulation.py`, `fourway.ini` | same | configuration / measured selection |
+| Table `tab:invariants` | per-invariant firing %, rule F1 84.44 (VeReMi) / 26.01 (Veins) | `core/scripts/paper_extras.py` | `core/results/paper_extras.json` (`kinematic_rule_*`, `kinematic_invariant_trigger_pct`) + inline recomputation of malicious/benign shares with `paper_extras.invariants` | measured |
+| Algorithm `alg:rsu` | processing steps | `EdgeTrustRSUApp.cc`, `core/scripts/evaluate_simulation.py` | source code | description of implemented code |
+| Eqs. `eq:beta_fog`, `eq:override`, `eq:sdn_cost` | no numbers | - | - | design only, labelled not evaluated |
+| Table `tab:dataset` | messages per attack x density, 14/15/15 sims, 35/98/517 trajectories, malicious share 12.1/22.6/30.9% | `core/scripts/paper_extras.py` | `core/results/paper_extras.json` (`dataset_composition`) | measured |
+| Rule column of Table `tab:per_attack` | 64.7/0.0/97.2/97.0/63.8, FAR 0.00 | `core/scripts/paper_extras.py` | `core/results/paper_extras.json` (`kinematic_invariant_trigger_pct.veremi.*.any`) | measured |
+| Table `tab:density_prob` | RF per density x attacker probability | `core/scripts/paper_extras.py` (pooled seed test predictions) | `core/results/paper_extras.json` (`random_forest_by_density_and_probability`) | measured |
+| Table `tab:confusion`, Fig. `fig:rocpr` | pooled confusion matrices; ROC-AUC 0.994/0.994/0.983/0.990/0.968 | `core/scripts/paper_extras.py` | `core/results/paper_extras.json` (`confusion_matrices_pooled`), `core/results/offline_roc_pr.png` | measured |
+| Fig. `fig:heatmap` and its text | test F1 / false isolation for all (alpha, T_block) | `core/scripts/paper_extras.py` from raw trust sweeps | `core/results/paper_extras.json` (`trust_heatmap_test_mean`), `core/results/trust_heatmap.png` | measured |
+| Fig. `fig:delaycdf` and its text | 58.0% at first message; 88.6/80.5% within 3; 97.1/95.6% within 10; 1,030 streams | `core/scripts/paper_extras.py` | `core/results/paper_extras.json` (`offline_first_flag_cdf`), `core/results/offline_detection_delay_cdf.png` | measured |
+| Table `tab:simparams` | simulator versions, map, radio, traffic, 6,627/1,968 streams, median 16 vs 26 msgs/stream | `fourway.ini`, `fourway-config.xml`, `core/scripts/paper_extras.py` | source + `core/results/paper_extras.json` (`sim_streams`, `sim_malicious_streams`, `*_messages_per_stream_median`) | configuration / measured |
+| Fig. `fig:shift` | ECDFs of 4 features | `core/scripts/paper_extras.py` | `core/results/feature_shift_ecdf.png`, `core/results/paper_extras.json` (`feature_quartiles`) | measured |
+| Sec. Practical Considerations: RSU load | mean 2.5/10.1/33.0/34.6 msg/s, p99 61, max 76; 1.2 ms CPU per s = 76 x 15.5 us | `core/scripts/paper_extras.py`; product with `cpp_inference_benchmark.json` | `core/results/paper_extras.json` (`rsu_messages_per_second`) | measured + arithmetic |
+| Sec. Practical Considerations: pseudonyms | qualitative | - | - | design discussion, not simulated |
+| Table `tab:ablation`, Sec. `sec:ablation` | RF on 6 feature subsets, VeReMi test F1/AUC and Veins F1/FAR | `ml/scripts/feature_ablation.py` | `ml/results/feature_ablation.json` | measured |
 
 ## Claims from the previous manuscript and what happened to them
 
