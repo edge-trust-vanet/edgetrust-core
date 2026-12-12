@@ -1,0 +1,855 @@
+{
+ "dataset_composition": {
+  "by_attack_density": [
+   {
+    "attack_name": "Normal",
+    "traffic_density": "high",
+    "messages": 163866,
+    "malicious": 0
+   },
+   {
+    "attack_name": "Normal",
+    "traffic_density": "low",
+    "messages": 4359,
+    "malicious": 0
+   },
+   {
+    "attack_name": "Normal",
+    "traffic_density": "medium",
+    "messages": 24907,
+    "malicious": 0
+   },
+   {
+    "attack_name": "Type 1 (Constant Position)",
+    "traffic_density": "high",
+    "messages": 5113,
+    "malicious": 5113
+   },
+   {
+    "attack_name": "Type 1 (Constant Position)",
+    "traffic_density": "low",
+    "messages": 95,
+    "malicious": 95
+   },
+   {
+    "attack_name": "Type 1 (Constant Position)",
+    "traffic_density": "medium",
+    "messages": 852,
+    "malicious": 852
+   },
+   {
+    "attack_name": "Type 16 (Eventual Stop)",
+    "traffic_density": "high",
+    "messages": 11845,
+    "malicious": 11845
+   },
+   {
+    "attack_name": "Type 16 (Eventual Stop)",
+    "traffic_density": "low",
+    "messages": 389,
+    "malicious": 389
+   },
+   {
+    "attack_name": "Type 16 (Eventual Stop)",
+    "traffic_density": "medium",
+    "messages": 1374,
+    "malicious": 1374
+   },
+   {
+    "attack_name": "Type 2 (Constant Offset)",
+    "traffic_density": "high",
+    "messages": 5086,
+    "malicious": 5086
+   },
+   {
+    "attack_name": "Type 2 (Constant Offset)",
+    "traffic_density": "low",
+    "messages": 95,
+    "malicious": 95
+   },
+   {
+    "attack_name": "Type 2 (Constant Offset)",
+    "traffic_density": "medium",
+    "messages": 852,
+    "malicious": 852
+   },
+   {
+    "attack_name": "Type 4 (Random Position)",
+    "traffic_density": "high",
+    "messages": 11452,
+    "malicious": 11452
+   },
+   {
+    "attack_name": "Type 4 (Random Position)",
+    "traffic_density": "low",
+    "messages": 186,
+    "malicious": 186
+   },
+   {
+    "attack_name": "Type 4 (Random Position)",
+    "traffic_density": "medium",
+    "messages": 1418,
+    "malicious": 1418
+   },
+   {
+    "attack_name": "Type 8 (Random Offset)",
+    "traffic_density": "high",
+    "messages": 10941,
+    "malicious": 10941
+   },
+   {
+    "attack_name": "Type 8 (Random Offset)",
+    "traffic_density": "low",
+    "messages": 273,
+    "malicious": 273
+   },
+   {
+    "attack_name": "Type 8 (Random Offset)",
+    "traffic_density": "medium",
+    "messages": 1459,
+    "malicious": 1459
+   }
+  ],
+  "trajectories_by_density": {
+   "high": 517,
+   "low": 35,
+   "medium": 98
+  },
+  "simulations_by_density": {
+   "high": 15,
+   "low": 14,
+   "medium": 15
+  },
+  "messages_by_density": {
+   "high": 208303,
+   "low": 5397,
+   "medium": 30862
+  },
+  "malicious_by_density": {
+   "high": 44437,
+   "low": 1038,
+   "medium": 5955
+  },
+  "malicious_by_attacker_probability": {
+   "0.1": 12.12,
+   "0.2": 22.62,
+   "0.3": 30.9
+  }
+ },
+ "confusion_matrices_pooled": {
+  "Random_Forest": {
+   "tn": 153388,
+   "fp": 442,
+   "fn": 2090,
+   "tp": 37828
+  },
+  "LightGBM": {
+   "tn": 153213,
+   "fp": 617,
+   "fn": 1921,
+   "tp": 37997
+  },
+  "Decision_Tree": {
+   "tn": 152786,
+   "fp": 1044,
+   "fn": 2125,
+   "tp": 37793
+  },
+  "AdaBoost": {
+   "tn": 152574,
+   "fp": 1256,
+   "fn": 3894,
+   "tp": 36024
+  },
+  "Logistic_Regression": {
+   "tn": 152345,
+   "fp": 1485,
+   "fn": 6486,
+   "tp": 33432
+  }
+ },
+ "random_forest_by_density_and_probability": [
+  {
+   "density": "high",
+   "attacker_probability": 0.1,
+   "messages": 65999,
+   "precision": 98.04,
+   "recall": 94.56,
+   "f1": 96.27,
+   "false_alarm_rate": 0.26
+  },
+  {
+   "density": "high",
+   "attacker_probability": 0.2,
+   "messages": 50541,
+   "precision": 99.24,
+   "recall": 95.3,
+   "f1": 97.23,
+   "false_alarm_rate": 0.21
+  },
+  {
+   "density": "high",
+   "attacker_probability": 0.3,
+   "messages": 51905,
+   "precision": 99.34,
+   "recall": 95.9,
+   "f1": 97.59,
+   "false_alarm_rate": 0.28
+  },
+  {
+   "density": "low",
+   "attacker_probability": 0.1,
+   "messages": 1476,
+   "precision": 99.24,
+   "recall": 100.0,
+   "f1": 99.62,
+   "false_alarm_rate": 0.07
+  },
+  {
+   "density": "low",
+   "attacker_probability": 0.2,
+   "messages": 886,
+   "precision": 98.82,
+   "recall": 91.26,
+   "f1": 94.89,
+   "false_alarm_rate": 0.28
+  },
+  {
+   "density": "low",
+   "attacker_probability": 0.3,
+   "messages": 718,
+   "precision": 100.0,
+   "recall": 96.57,
+   "f1": 98.25,
+   "false_alarm_rate": 0.0
+  },
+  {
+   "density": "medium",
+   "attacker_probability": 0.1,
+   "messages": 8293,
+   "precision": 88.93,
+   "recall": 87.57,
+   "f1": 88.25,
+   "false_alarm_rate": 0.73
+  },
+  {
+   "density": "medium",
+   "attacker_probability": 0.2,
+   "messages": 7345,
+   "precision": 97.72,
+   "recall": 84.88,
+   "f1": 90.85,
+   "false_alarm_rate": 0.56
+  },
+  {
+   "density": "medium",
+   "attacker_probability": 0.3,
+   "messages": 6585,
+   "precision": 99.25,
+   "recall": 92.93,
+   "f1": 95.99,
+   "false_alarm_rate": 0.27
+  }
+ ],
+ "offline_first_flag_cdf": {
+  "classifier_only": {
+   "1": 57.96,
+   "2": 80.58,
+   "3": 88.64,
+   "5": 96.6,
+   "10": 97.09
+  },
+  "ema_selected": {
+   "1": 57.96,
+   "2": 79.51,
+   "3": 80.49,
+   "5": 88.83,
+   "10": 95.63
+  },
+  "malicious_streams": 1030
+ },
+ "trust_heatmap_test_mean": {
+  "f1": {
+   "0.1": {
+    "0.2": 95.81,
+    "0.3": 96.41,
+    "0.4": 96.71,
+    "0.5": 96.8,
+    "0.6": 96.63,
+    "0.7": 96.06
+   },
+   "0.2": {
+    "0.2": 95.62,
+    "0.3": 96.42,
+    "0.4": 96.75,
+    "0.5": 96.87,
+    "0.6": 96.73,
+    "0.7": 96.14
+   },
+   "0.3": {
+    "0.2": 95.18,
+    "0.3": 96.33,
+    "0.4": 96.79,
+    "0.5": 96.96,
+    "0.6": 96.85,
+    "0.7": 96.08
+   },
+   "0.4": {
+    "0.2": 94.44,
+    "0.3": 96.06,
+    "0.4": 96.82,
+    "0.5": 97.03,
+    "0.6": 96.89,
+    "0.7": 95.85
+   },
+   "0.5": {
+    "0.2": 94.11,
+    "0.3": 95.88,
+    "0.4": 96.67,
+    "0.5": 97.1,
+    "0.6": 96.93,
+    "0.7": 94.98
+   },
+   "0.6": {
+    "0.2": 93.57,
+    "0.3": 95.09,
+    "0.4": 96.63,
+    "0.5": 97.07,
+    "0.6": 96.8,
+    "0.7": 92.42
+   },
+   "0.7": {
+    "0.2": 92.33,
+    "0.3": 94.79,
+    "0.4": 96.44,
+    "0.5": 97.04,
+    "0.6": 96.3,
+    "0.7": 91.95
+   },
+   "0.8": {
+    "0.2": 89.8,
+    "0.3": 93.44,
+    "0.4": 95.48,
+    "0.5": 97.07,
+    "0.6": 92.76,
+    "0.7": 88.16
+   },
+   "0.9": {
+    "0.2": 82.98,
+    "0.3": 89.71,
+    "0.4": 93.99,
+    "0.5": 97.1,
+    "0.6": 88.52,
+    "0.7": 78.96
+   }
+  },
+  "false_isolation_rate": {
+   "0.1": {
+    "0.2": 0.78,
+    "0.3": 1.2,
+    "0.4": 2.28,
+    "0.5": 4.69,
+    "0.6": 9.04,
+    "0.7": 16.84
+   },
+   "0.2": {
+    "0.2": 0.56,
+    "0.3": 1.12,
+    "0.4": 1.94,
+    "0.5": 4.16,
+    "0.6": 8.28,
+    "0.7": 17.13
+   },
+   "0.3": {
+    "0.2": 0.49,
+    "0.3": 0.92,
+    "0.4": 1.61,
+    "0.5": 3.77,
+    "0.6": 7.54,
+    "0.7": 19.56
+   },
+   "0.4": {
+    "0.2": 0.24,
+    "0.3": 0.83,
+    "0.4": 1.27,
+    "0.5": 3.67,
+    "0.6": 7.78,
+    "0.7": 24.78
+   },
+   "0.5": {
+    "0.2": 0.12,
+    "0.3": 0.66,
+    "0.4": 1.12,
+    "0.5": 3.38,
+    "0.6": 8.37,
+    "0.7": 44.5
+   },
+   "0.6": {
+    "0.2": 0.05,
+    "0.3": 0.56,
+    "0.4": 0.9,
+    "0.5": 3.08,
+    "0.6": 11.47,
+    "0.7": 100.0
+   },
+   "0.7": {
+    "0.2": 0.0,
+    "0.3": 0.27,
+    "0.4": 0.71,
+    "0.5": 2.91,
+    "0.6": 22.16,
+    "0.7": 100.0
+   },
+   "0.8": {
+    "0.2": 0.0,
+    "0.3": 0.02,
+    "0.4": 0.49,
+    "0.5": 2.62,
+    "0.6": 100.0,
+    "0.7": 100.0
+   },
+   "0.9": {
+    "0.2": 0.0,
+    "0.3": 0.0,
+    "0.4": 0.05,
+    "0.5": 2.57,
+    "0.6": 100.0,
+    "0.7": 100.0
+   }
+  }
+ },
+ "kinematic_rule_veremi_all": {
+  "precision": 99.98,
+  "recall": 73.08,
+  "f1": 84.44,
+  "false_alarm_rate": 0.0
+ },
+ "kinematic_rule_sim_all": {
+  "precision": 99.83,
+  "recall": 14.95,
+  "f1": 26.01,
+  "false_alarm_rate": 0.01
+ },
+ "kinematic_invariant_trigger_pct": {
+  "veremi": {
+   "Normal": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.0,
+    "any": 0.0
+   },
+   "Type 1 (Constant Position)": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 64.65,
+    "heading mismatch": 0.0,
+    "any": 64.65
+   },
+   "Type 16 (Eventual Stop)": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 63.81,
+    "heading mismatch": 0.0,
+    "any": 63.81
+   },
+   "Type 2 (Constant Offset)": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.0,
+    "any": 0.0
+   },
+   "Type 4 (Random Position)": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 97.23,
+    "heading mismatch": 49.06,
+    "any": 97.23
+   },
+   "Type 8 (Random Offset)": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 96.79,
+    "heading mismatch": 46.25,
+    "any": 96.98
+   }
+  },
+  "simulation": {
+   "AccelMultiplication": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.0,
+    "any": 0.0
+   },
+   "Benign": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.01,
+    "any": 0.01
+   },
+   "Blackhole": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.0,
+    "any": 0.0
+   },
+   "ConstPosOffset": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 1.13,
+    "displacement residual": 29.16,
+    "heading mismatch": 13.49,
+    "any": 35.38
+   },
+   "ConstSpeedOffset": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 2.39,
+    "displacement residual": 97.45,
+    "heading mismatch": 0.0,
+    "any": 99.44
+   },
+   "DataReplay": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 2.87,
+    "any": 2.87
+   },
+   "DoSFlood": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 1.93,
+    "displacement residual": 1.91,
+    "heading mismatch": 0.0,
+    "any": 2.55
+   },
+   "FeignedBraking": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.09,
+    "any": 0.09
+   },
+   "PosMirroring": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 3.42,
+    "heading mismatch": 0.09,
+    "any": 3.51
+   },
+   "RandomPosOffset": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 95.99,
+    "heading mismatch": 45.58,
+    "any": 97.19
+   },
+   "RandomSpeedOffset": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 16.54,
+    "displacement residual": 1.62,
+    "heading mismatch": 0.08,
+    "any": 18.16
+   },
+   "ReversedHeading": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.07,
+    "any": 0.07
+   },
+   "SuddenConstSpeed": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.12,
+    "displacement residual": 23.39,
+    "heading mismatch": 0.0,
+    "any": 23.44
+   },
+   "SuddenStop": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 1.26,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.89,
+    "any": 1.71
+   },
+   "SybilPhantom": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 1.2,
+    "any": 1.2
+   },
+   "TimeDelay": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 0.0,
+    "displacement residual": 0.0,
+    "heading mismatch": 0.0,
+    "any": 0.0
+   },
+   "ZeroSpeedReport": {
+    "speed > v_max": 0.0,
+    "|accel| > a_max": 1.12,
+    "displacement residual": 22.08,
+    "heading mismatch": 13.77,
+    "any": 30.23
+   }
+  }
+ },
+ "feature_quartiles": {
+  "veremi_benign": {
+   "speed": [
+    4.255,
+    12.886,
+    20.173
+   ],
+   "acceleration": [
+    -0.056,
+    0.0,
+    0.052
+   ],
+   "beacon_interval": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "packet_drop_ratio": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "reception_delay_ms": [
+    0.108,
+    0.112,
+    0.115
+   ],
+   "signal_strength": [
+    -45.944,
+    -38.495,
+    -31.133
+   ],
+   "claimed_distance": [
+    12.493,
+    30.565,
+    64.197
+   ],
+   "displacement_residual": [
+    0.007,
+    0.037,
+    0.096
+   ],
+   "heading_motion_diff": [
+    0.0,
+    0.0,
+    0.149
+   ],
+   "has_previous": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "veremi_malicious": {
+   "speed": [
+    3.403,
+    12.876,
+    18.37
+   ],
+   "acceleration": [
+    -0.056,
+    0.0,
+    0.05
+   ],
+   "beacon_interval": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "packet_drop_ratio": [
+    0.0,
+    0.0,
+    0.013
+   ],
+   "reception_delay_ms": [
+    0.108,
+    0.112,
+    0.115
+   ],
+   "signal_strength": [
+    -46.326,
+    -39.062,
+    -31.786
+   ],
+   "claimed_distance": [
+    235.764,
+    359.088,
+    1998.108
+   ],
+   "displacement_residual": [
+    4.64,
+    34.403,
+    604.57
+   ],
+   "heading_motion_diff": [
+    0.0,
+    1.031,
+    85.554
+   ],
+   "has_previous": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "simulation_benign": {
+   "speed": [
+    0.0,
+    0.107,
+    6.864
+   ],
+   "acceleration": [
+    -0.002,
+    0.0,
+    0.248
+   ],
+   "beacon_interval": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "packet_drop_ratio": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "reception_delay_ms": [
+    0.108,
+    0.112,
+    0.115
+   ],
+   "signal_strength": [
+    -73.733,
+    -71.162,
+    -67.291
+   ],
+   "claimed_distance": [
+    28.372,
+    41.777,
+    57.88
+   ],
+   "displacement_residual": [
+    0.0,
+    0.007,
+    0.513
+   ],
+   "heading_motion_diff": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "has_previous": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "simulation_malicious": {
+   "speed": [
+    0.0,
+    0.016,
+    7.953
+   ],
+   "acceleration": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "beacon_interval": [
+    0.06,
+    1.0,
+    1.0
+   ],
+   "packet_drop_ratio": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "reception_delay_ms": [
+    0.109,
+    0.113,
+    0.116
+   ],
+   "signal_strength": [
+    -73.417,
+    -70.507,
+    -66.635
+   ],
+   "claimed_distance": [
+    26.644,
+    41.663,
+    56.83
+   ],
+   "displacement_residual": [
+    0.0,
+    0.142,
+    1.586
+   ],
+   "heading_motion_diff": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "has_previous": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "rsu_messages_per_second": {
+  "Eval_Dense": {
+   "mean": 34.58,
+   "p99": 61.0,
+   "max": 63
+  },
+  "Eval_Medium": {
+   "mean": 2.47,
+   "p99": 5.0,
+   "max": 21
+  },
+  "Eval_RushHour": {
+   "mean": 32.99,
+   "p99": 59.0,
+   "max": 76
+  },
+  "Eval_Sparse": {
+   "mean": 10.06,
+   "p99": 30.0,
+   "max": 40
+  }
+ },
+ "sim_messages_by_attack": {
+  "AccelMultiplication": 2327,
+  "Benign": 128866,
+  "Blackhole": 678,
+  "ConstPosOffset": 2476,
+  "ConstSpeedOffset": 3603,
+  "DataReplay": 3206,
+  "DoSFlood": 23060,
+  "FeignedBraking": 2140,
+  "PosMirroring": 2225,
+  "RandomPosOffset": 2172,
+  "RandomSpeedOffset": 2599,
+  "ReversedHeading": 2901,
+  "SuddenConstSpeed": 3344,
+  "SuddenStop": 2697,
+  "SybilPhantom": 2829,
+  "TimeDelay": 4245,
+  "ZeroSpeedReport": 2491
+ },
+ "sim_streams": 6627,
+ "sim_malicious_streams": 1968,
+ "sim_messages_per_stream_median": 16.0,
+ "veremi_messages_per_stream_median": 26.0
+}

@@ -98,6 +98,13 @@ def ema_flags(df, p, alpha, t_block):
     return (t < t_block).astype(int)
 
 
+def attack_rows(d, flag, model, mode, cfg, seed):
+    """Share of messages flagged per ground-truth attack type (Benign = attack_type 0)."""
+    return [{'model': model, 'mode': mode, 'config': cfg, 'seed': seed, 'attack': ATTACKS.get(a, 'Benign'),
+             'messages': len(g), 'flagged_pct': g.f.mean() * 100}
+            for a, g in pd.DataFrame({'a': d['attack_type'].values, 'f': flag}).groupby('a')]
+
+
 def rates(y, flag):
     tp = int(((flag == 1) & (y == 1)).sum()); fp = int(((flag == 1) & (y == 0)).sum())
     fn = int(((flag == 0) & (y == 1)).sum()); tn = int(((flag == 0) & (y == 0)).sum())
@@ -152,10 +159,10 @@ def main():
                                        'kinematic_rule_plus_classifier_plus_trust': rates(y, np.maximum(trust, kin)),
                                        'delay_classifier_only': detection_delay(d, y, clf),
                                        'delay_classifier_plus_trust': detection_delay(d, y, trust)}
-                if name == 'Random_Forest':
-                    for a, g in pd.DataFrame({'a': d['attack_type'].values, 'f': clf}).groupby('a'):
-                        per_attack_rows.append({'config': cfg, 'seed': sd, 'attack': ATTACKS.get(a, 'Benign'),
-                                                'messages': len(g), 'flagged_pct': g.f.mean() * 100})
+                for mode, fl in (('classifier_only', clf), ('classifier_plus_trust', trust),
+                                 ('kinematic_rule_plus_classifier_plus_trust', np.maximum(trust, kin))):
+                    per_attack_rows += attack_rows(d, fl, name, mode, cfg, sd)
+            per_attack_rows += attack_rows(d, kin, 'Kinematic_rule', 'rule_only', cfg, sd)
             runs.append(run)
         agg = {}
         for name in MODELS:
@@ -180,8 +187,13 @@ def main():
         print(cfg, len(runs), 'runs', {m: agg[m]['classifier_only'].get('f1') for m in MODELS} if runs else '')
     pa = pd.DataFrame(per_attack_rows)
     if len(pa):
-        report['random_forest_flagged_pct_by_attack'] = (
-            pa.groupby('attack').apply(lambda g: round(float(np.average(g.flagged_pct, weights=g.messages)), 2)).to_dict())
+        pooled = lambda g: round(float(np.average(g.flagged_pct, weights=g.messages)), 2)
+        rf = pa[(pa.model == 'Random_Forest') & (pa['mode'] == 'classifier_only')]
+        report['random_forest_flagged_pct_by_attack'] = rf.groupby('attack').apply(pooled).to_dict()
+        report['flagged_pct_by_attack'] = {
+            m: {mode: g2.groupby('attack').apply(pooled).to_dict() for mode, g2 in g.groupby('mode')}
+            for m, g in pa.groupby('model')}
+        report['messages_by_attack'] = rf.groupby('attack').messages.sum().astype(int).to_dict()
     json.dump(report, open(os.path.join(OUT, 'simulation_evaluation.json'), 'w'), indent=2)
 
     cfgs = [c for c in CONFIGS if report['configs'][c]['repetitions']]

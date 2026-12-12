@@ -37,6 +37,7 @@ bash scripts/run_simulation_campaign.sh
 # 2. Score the RSU logs with the seed-42 models and the trust parameters from edgetrust-ml
 #    (needs edgetrust-ml/models/ and edgetrust-ml/results/trust_evaluation.json)
 python scripts/evaluate_simulation.py     # -> results/simulation_evaluation.json, results/simulation_detection_by_density.png
+python scripts/paper_extras.py            # -> results/paper_extras.json and extra manuscript figures (reads edgetrust-ml data and raw outputs)
 
 # 3. Manuscript
 cd research_paper && pdflatex EdgeTrust_VANET_IEEE_Access.tex && pdflatex EdgeTrust_VANET_IEEE_Access.tex
