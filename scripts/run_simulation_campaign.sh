@@ -8,6 +8,9 @@ VEINS_DIR=${VEINS_DIR:?set VEINS_DIR to the Veins checkout}
 SIM_DIR="$VEINS_DIR/examples/edgetrust"
 CORE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIGS=${CONFIGS:-"Eval_Sparse Eval_Medium Eval_Dense Eval_RushHour"}
+RUNS=${RUNS:-"0..4"}            # OMNeT++ repetition range
+OUT_ROOT=${OUT_ROOT:-"$CORE_DIR/results/raw/simulation"}
+REPS=$(seq ${RUNS%..*} ${RUNS#*..})
 port=9990
 pids=()
 for cfg in $CONFIGS; do
@@ -16,11 +19,11 @@ for cfg in $CONFIGS; do
   launchd=$!
   (
     cd "$SIM_DIR"
-    ./run -u Cmdenv -f fourway.ini -c "$cfg" -r 0..4 --result-dir="results/$cfg" \
+    ./run -u Cmdenv -f fourway.ini -c "$cfg" -r "$RUNS" --result-dir="results/$cfg" \
       --"*.manager.port=$port" > "results_$cfg.log" 2>&1
     kill "$launchd" 2>/dev/null || true
-    for r in 0 1 2 3 4; do
-      out="$CORE_DIR/results/raw/simulation/$cfg/seed_$r"
+    for r in $REPS; do
+      out="$OUT_ROOT/$cfg/seed_$r"
       mkdir -p "$out"
       gzip -n -c "results/$cfg/rsu_messages_${cfg}_r$r.csv" > "$out/rsu_messages.csv.gz"
       gzip -n -c "results/$cfg/$cfg-#$r.sca" > "$out/scalars.sca.gz"
