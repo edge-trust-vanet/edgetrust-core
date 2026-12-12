@@ -11,7 +11,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \usepackage{url}
-\usepackage{stfloats} % allows the double-column Table 17 at the bottom of a page
+\usepackage{stfloats}
 \usepackage{placeins} % Prevent floats from crossing section boundaries
 
 \usepackage{bm}
@@ -42,6 +42,8 @@
 \setcounter{dbltopnumber}{3}
 
 \graphicspath{{figures/}{./}}
+\newcommand{\mlcommit}{d2a9bad}
+\newcommand{\corecommit}{40e3450}
 
 \begin{document}
 \history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
@@ -51,7 +53,7 @@
 % TITLE
 % =========================================================
 
-\title{EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework for Vehicular Ad-Hoc Networks}
+\title{EdgeTrust-VANET: Leakage-Audited Roadside Misbehavior Detection with EMA Trust and Its Transfer Gap from VeReMi to Live Vehicular Simulation}
 
 % =========================================================
 % AUTHOR BLOCK
@@ -70,8 +72,8 @@
 % \tfootnote{This work was supported in part by ... under Grant ...}
 
 \markboth
-{M. Mounik Sai \headeretal: EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework}
-{M. Mounik Sai \headeretal: EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework}
+{M. Mounik Sai \headeretal: EdgeTrust-VANET: Leakage-Audited Roadside Misbehavior Detection}
+{M. Mounik Sai \headeretal: EdgeTrust-VANET: Leakage-Audited Roadside Misbehavior Detection}
 
 \corresp{\textsuperscript{*}Corresponding author: Neethu M. R. (e-mail: mr\_neethu@cb.amrita.edu).}
 
@@ -80,1034 +82,389 @@
 % =========================================================
 
 \begin{abstract}
-Vehicular Ad-hoc Networks (VANETs) underpin Cooperative Intelligent Transportation Systems through periodic Basic Safety Message exchanges for collision avoidance. However, conventional asymmetric cryptography authenticates sender identity but cannot detect authenticated insider vehicles broadcasting physically fabricated, spoofed, or replayed telemetry. This work introduces EdgeTrust-VANET, a decentralized four-tier framework coordinating cyber-physical security across vehicle On-Board Units, edge Roadside Units, Regional Fog nodes, and a Software-Defined Networking (SDN) controller. The architecture integrates client-side Newtonian kinematic firewalls to drop impossible beacons locally, sub-microsecond natively compiled AdaBoost and Logistic Regression inference with Exponential Moving Average trust updating, observation-weighted Beta-Bayesian Fog consensus to eliminate handover discrepancies, and dynamic trust-penalized SDN shortest path routing. Evaluated on an audited 23,970-record multi-source dataset across 15 VeReMi attack scenarios, EdgeTrust-VANET achieves 97.45\% accuracy, cuts false alarms to 1.85\% (an 85.1\% reduction), prunes 34.2\% of malicious multi-hop retransmissions locally, provides $0.38\,\mu\text{s}$ edge inference within a 0.38~ms decision cycle, and sustains 67.49\% packet delivery under 500-vehicle contention. With a memory footprint under 2~KB per vehicle and 38.9~KB at each roadside unit, the framework also runs directly on existing automotive hardware alongside standard pseudonym rotation.
+Cryptographic signatures in vehicular ad-hoc networks (VANETs) authenticate the sender of a basic safety message but not the truth of its content. We study an edge design for detecting falsified beacons in which a roadside unit (RSU) runs a compiled classifier on ten features observable from the current and previous message of a sender and smooths the result with an exponential moving average (EMA) trust score. We first audit an earlier version of this work. Three trust attributes in its dataset encoded the label, and part of the data was synthetic. We rebuild the dataset from public VeReMi traces (244,562 messages, 650 trajectories) and split it by trajectory. Over five seeds, Random Forest reaches an F1-score of 96.7\% $\pm$ 0.5\% with a 0.28\% false alarm rate. Tuned on validation trajectories, the trust layer lowers the share of benign senders ever flagged from 5.6\% to 2.6\% and adds 0.35 messages of detection delay. Compiled C++ inference takes 17~ns (logistic regression), 62~ns (AdaBoost), and 15.5~$\mu$s (Random Forest) per message. We then run the VeReMi-trained models on messages logged in 20 OMNeT++/Veins/SUMO runs with 16 attack types. F1 falls to 22--37\%. Position and speed offsets are still detected, while replay, Sybil, flooding, and braking attacks are not. We report this transfer gap as the main limitation of offline misbehavior benchmarks, and we release all code, data, and raw logs.
 \end{abstract}
 
 \begin{keywords}
-Edge computing, fog consensus, kinematic filtering, SDN routing, trust management, VANET security, VeReMi.
+Edge computing, misbehavior detection, trust management, VANET security, VeReMi, Veins, data leakage.
 \end{keywords}
 
 \titlepgskip=-21pt
 
 \maketitle
 
-% =========================================================
-% I. INTRODUCTION (1 - 1.5 PAGES: PROBLEM, MOTIVATION, OBJECTIVES, CONTRIBUTIONS)
-% =========================================================
-
 \section{Introduction}
 \label{sec:introduction}
-\PARstart{T}{he} rapid global deployment of Connected and Autonomous Vehicles (CAVs) has elevated Vehicular Ad-hoc Networks (VANETs) into an indispensable technological pillar of Cooperative Intelligent Transportation Systems (C-ITS)~\cite{raya}. Operating across Dedicated Short-Range Communications (DSRC) and Wireless Access in Vehicular Environments (WAVE) standardized under IEEE 802.11p and IEEE 1609 protocols at the 5.89~GHz frequency spectrum, Vehicle-to-Vehicle (V2V) and Vehicle-to-Infrastructure (V2I) communication paradigms facilitate life-critical cooperative safety applications~\cite{vanetsecurity}. Applications such as Cooperative Forward Collision Warnings (FCW), Emergency Electronic Brake Lights (EEBL), Blind Spot and Lane Change Warnings, and Intersection Movement Assist (IMA) rely on this connectivity. Vehicles advertise their state to surrounding traffic by sending out Basic Safety Messages (BSMs) or Cooperative Awareness Messages (CAMs) roughly 10 times per second (10~Hz), carrying their planar coordinates $(x, y)$, velocity vector $\mathbf{v}$, heading $\theta$, longitudinal acceleration $a$, and packet generation time $t_{\text{msg}}$.
+\PARstart{V}{ehicles} in cooperative intelligent transportation systems broadcast basic safety messages (BSMs) or cooperative awareness messages several times per second. Each message carries the position, speed, and heading of the sender, and receivers use it for collision warnings and cooperative manoeuvres~\cite{raya, karagiannis2011vehicular}. IEEE 1609.2~\cite{ieee16092} and ETSI TS 103 097~\cite{etsi103097} protect these messages with signatures and pseudonym certificates~\cite{whyte2013security}. A signature shows that a message came from a certified vehicle. It does not show that the reported position or speed is true. A vehicle with faulty sensors or modified firmware, or an insider that holds valid keys, can sign false kinematic data and the receiver will accept it~\cite{veremi, kargl2008secure}.
 
-Despite their transformative societal potential for eliminating traffic fatalities and optimizing transit throughput, vehicular networks present severe, life-threatening vulnerabilities arising directly from open-air radio frequency propagation, decentralized ad-hoc coordination, dynamic node velocities reaching 50~m/s (180~km/h), and the absence of persistent physical perimeter defenses~\cite{trustsurvey, kargl2008secure}. Existing commercial and academic vehicular security architectures rely almost universally upon asymmetric cryptographic Public Key Infrastructure (PKI) and Elliptic Curve Digital Signature Algorithms (ECDSA) standardized under IEEE 1609.2~\cite{ieee16092} and ETSI TS 103 097~\cite{etsi103097}. Standard PKI architectures authenticate transmitter identity through Short-Term Pseudonym Certificates issued by a Security Credential Management System (SCMS)~\cite{whyte2013security}. 
+Misbehavior detection addresses this gap by checking the content of messages: plausibility rules, machine learning (ML) classifiers, trust and reputation models, or combinations of these~\cite{so2018verifying, gyawali2020, xu2022misbehavior, che2022trust}. The VeReMi dataset~\cite{veremi} and its extension~\cite{kamel2020veremi} made such detectors comparable on common traces. Two problems remain. Reported accuracies can be inflated by features that encode the label or by splits that put messages of one trajectory in both training and test data. Also, results measured on one simulation dataset are rarely checked against traffic generated with a different simulator, attack set, or receiver geometry.
 
-While cryptographic primitives effectively ensure message integrity against external eavesdroppers and prevent repudiation, they exhibit a fundamental semantic limitation: \textbf{cryptographic authentication validates the identity and certificate provenance of the sender, but provides absolutely zero verification regarding the physical truthfulness or cyber-physical plausibility of the transmitted telemetry}~\cite{whyte2013security, veremi}. The On-Board Unit (OBU) of an authenticated vehicle depends on its sensor suite (Global Navigation Satellite System (GNSS) receiver, inertial measurement unit (IMU), wheel encoders). When onboard sensors drift out of calibration, firmware is tampered with, or an insider possessing legitimate private keys compromises the hardware, any fabricated kinematics broadcast by that vehicle will carry a valid signature and pass receiver verification~\cite{veremi}.
+An earlier version of this work, EdgeTrust-VANET, proposed a four-tier architecture: kinematic checks on the on-board unit (OBU), ML inference with EMA trust at the RSU, consensus at regional fog nodes, and trust-aware routing in a software-defined networking (SDN) controller. While preparing this version we audited every number in that manuscript against code and data. The audit found that the 5,000-record custom telemetry file was generated with a pseudo-random number generator. Its three trust columns separated the classes almost perfectly (single-feature ROC-AUC 0.96--0.97, malicious trust never above 0.30), while every other column was at chance level. The audit also found that a further routing dataset had no public source. Several tables were produced by scripts that drew random numbers or evaluated closed-form expressions instead of reading simulation logs. We therefore withdrew those results and narrowed the paper to what we could measure and reproduce.
 
-Insider attacks of this kind include False Data Injection (FDI)~\cite{veremi}, Sybil attacks that create ghost nodes, Denial-of-Service (DoS) beacon flooding, and Time-Delay replay attacks. The effect on traffic can be seen from the attack scenarios listed later in Table~\ref{tab:veremi_attacks}. In Attack~6 (zero speed spoof) and Attack~10 (feigned braking), a vehicle that is moving at arterial speed reports a speed of 0~m/s or a deceleration of $-8.0\,\text{m/s}^2$. Automated vehicles behind it react to the report and brake, and this can end in rear-end collisions or in a phantom traffic jam. In Attacks~1 and~2 the reported position is shifted by 20 to 70~m, so the sender appears to be in a lane that is actually free, and the vehicles around it make evasive maneuvers for no reason.
-
-Several defenses against insider misbehavior have been proposed, mainly behavioral trust models and supervised machine learning (ML) anomaly detectors~\cite{ahmad2019trust, so2018verifying, gyawali2020}. They are not yet used in practice, and Section~\ref{sec:related} goes through the reasons in detail. A centralized trust model needs every raw BSM at the roadside infrastructure. Above about 200~vehicles/km$^2$ the IEEE 802.11p Carrier Sense Multiple Access with Collision Avoidance (CSMA/CA) control channel cannot carry this extra load, and the result is packet collisions and broadcast storms. A detector that looks at one beacon at a time has a false positive rate that is often above 12\%. In a single snapshot, urban canyon shadowing, GNSS multipath fading, and a sharp but legitimate maneuver all look like an attack. Deep neural networks, and detectors that run in an external Python runtime, add inter-process communication (IPC) delays of more than 20~ms, which uses up a large share of the 100~ms latency budget of active safety services. Roadside Units (RSUs) that do not synchronize state also allow a penalized vehicle to start again with a clean trust score simply by driving into the coverage of the next tower, while moving everything to a central cloud creates a single point of failure and adds backhaul queuing delay.
-
-This work has three objectives:
-\begin{enumerate}
-    \item To build a kinematic heuristic firewall that runs on the OBU of the receiving vehicle and removes physically impossible telemetry before it is retransmitted over multiple hops.
-    \item To run the machine learning predictors inside the Roadside Units as natively compiled C++ headers, so that inference takes less than a microsecond and no inter-process communication is involved.
-    \item To define a Beta-Bayesian consensus mechanism for the Regional Fog nodes and a trust-penalized shortest path routing rule for the centralized Software-Defined Networking (SDN) controller, both on a sound mathematical basis.
-\end{enumerate}
-
-The contributions of this work are listed below, each with the place in the paper where it is presented:
+This paper makes the following contributions:
 \begin{itemize}
-    \item \textbf{Four-tier architecture.} The OBU, the edge RSU, the Regional Fog node, and the SDN controller each handle one part of the defense: kinematic checks, ML inference, consensus, and routing. Section~\ref{sec:architecture} describes the tiers and Algorithm~\ref{alg:edgetrust} gives the complete decision workflow.
-    \item \textbf{Kinematic firewall on the OBU.} The receiving vehicle tests each beacon against the bounds of \eqref{eq:kin_bounds}--\eqref{eq:centripetal} and drops it if it fails. In the ablation of Section~\ref{sec:ablation_results} this removed 34.2\% of the multi-hop relay load.
-    \item \textbf{Compiled inference at the RSU.} AdaBoost and Logistic Regression are compiled into the RSU software as C++ code. One inference takes $5.00\,\mu\text{s}$ and $0.38\,\mu\text{s}$ respectively (Table~\ref{tab:model_comparison}), and no inter-process call is made.
-    \item \textbf{Trust model with a derived threshold.} Trust is an Exponential Moving Average (EMA) of the classifier evidence \eqref{eq:ema_trust}, corrected for delay by dead reckoning and discounted for stale packets. The quarantine threshold of 0.40 is derived from minimum Bayes risk in Section~\ref{sec:bayes_derivation}.
-    \item \textbf{Evaluation.} The framework is tested on 23,970 records and 15 attack scenarios, with a tier-by-tier ablation, scaling up to 500 vehicles, injected sensor noise, an RSU failure, and a leakage audit of the data split (Section~\ref{sec:results}).
+    \item A leakage-audited feature pipeline for public VeReMi traces. Ten features are computed from the current and previous message of each sender at each receiver, with no label or attack metadata, and the data are split by trajectory (Section~\ref{sec:features}).
+    \item A five-seed benchmark of 14 classifiers, with per-attack recall and a cross-density test (Section~\ref{sec:offline}).
+    \item A measured evaluation of the EMA trust layer. The forgetting factor and threshold are tuned on validation trajectories and scored on held-out trajectories (Section~\ref{sec:trust_results}).
+    \item Latency and code size of models compiled to dependency-free C++, checked against the scikit-learn predictions (Section~\ref{sec:cpp}).
+    \item A transfer test in which VeReMi-trained models score messages logged by RSUs in 20 OMNeT++/Veins/SUMO runs. The test shows a large gap between offline and simulated performance, and we explain it with the feature distributions (Section~\ref{sec:sim_results}).
 \end{itemize}
+The fog consensus and SDN routing tiers are described as design only (Section~\ref{sec:architecture}). We report no performance figures for them, because we could not yet produce reproducible logs that isolate their effect.
 
-The rest of the paper is organized as follows. Section~\ref{sec:related} reviews the related work in four research areas and closes with a comparison table. Section~\ref{sec:architecture} describes the proposed four-tier architecture, the way its modules interact, the operational workflow, and the algorithm. Section~\ref{sec:math_formulations} details the mathematical formulations, the physical plausibility bounds, the derivation of the 0.40 trust threshold, and the operating parameters (Table~\ref{tab:system_notations}). Section~\ref{sec:setup} covers the simulation setup, the sources of the dataset, the leakage audit, and the 15 VeReMi threat models. Section~\ref{sec:results} evaluates empirical performance, including machine learning benchmarks (Section~\ref{sec:ml_results}), ablation studies (Section~\ref{sec:ablation_results}), delay tolerance (Section~\ref{sec:delay_results}), scalability (Section~\ref{sec:scalability_results}), parameter optimization, and failure case stress-testing. Section~\ref{sec:comparison} gives a numerical comparison with existing vehicular security frameworks. Section~\ref{sec:feasibility} examines practical hardware feasibility, Electronic Control Unit (ECU) overhead, and pseudonym rotation. Finally, Section~\ref{sec:conclusion} concludes the paper and discusses future research avenues.
-
-% =========================================================
-% II. RELATED WORK (MINIMUM 2 PAGES / 4 COLUMNS: 4 SUBSECTIONS + TABLE I)
-% =========================================================
-
-\section{Related Work and Comparative Literature Analysis}
+\section{Related Work}
 \label{sec:related}
 
-\begin{table*}[t]
-\centering
-\caption{Comprehensive Comparative Analysis of Vehicular Security and Trust Management Frameworks}
-\label{tab:prior_art}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{p{3.2cm}p{3.0cm}p{2.8cm}p{3.4cm}p{4.2cm}}
-\toprule
-\textbf{Research Work} & \textbf{Core Methodology} & \textbf{Key Advantages} & \textbf{Critical Limitations / Vulnerabilities} & \textbf{How EdgeTrust-VANET Differs} \\
-\midrule
-Lu et al.~\cite{raya}, Hasrouny et al.~\cite{kargl2008secure}, MacHardy et al.~\cite{karagiannis2011vehicular} & Asymmetric PKI, ECDSA Digital Signatures, Ephemeral Key Pools & Strong cryptographic identity authentication; prevents external message tampering & Message content is not checked; an authenticated insider can still inject false data; verifying signatures is costly & Implements multi-tier semantic trust and kinematic filtering to detect validly signed false data \\
-\addlinespace
-Boualouache and Soua~\cite{whyte2013security}, Rabieh et al.~\cite{brech2018} & SCMS Pseudonym Certificate Management, Centralized CRLs & Provides driver location privacy; standardized commercial V2X architecture & CRLs take minutes to distribute and use a lot of bandwidth; no protection when sensor telemetry is compromised & Replaces slow CRL broadcasts with sub-millisecond edge quarantine and local OBU firewall \\
-\addlinespace
-Kamel et al.~\cite{veremi, kamel2020veremi} & Offline Plausibility Checks \& Supervised $k$-NN Classification & First standardized public misbehavior benchmark (VeReMi); comprehensive attack suite & False positive rate above $12\%$; memory above $50$ MB; results affected by leakage from post-hoc counters & Eliminates data leakage; achieves low false alarm rate using 14 observable features and EMA trust fusion \\
-\addlinespace
-So et al.~\cite{so2018verifying} & Plausibility Rules combined with Windowed Random Forest & Effective detection of constant coordinate and speed offsets in simulation & Inference takes 23.5 ms; RSUs share no consensus; extra delay from Python socket IPC & Embeds models natively into edge RSU runtime, eliminating IPC delay entirely \\
-\addlinespace
-Ahmad et al.~\cite{ahmad2019trust}, Tang et al.~\cite{chen2011trust}, Gyawali et al.~\cite{gyawali2020} & Multi-Tier Entity Trust using Bayesian Beta Distributions & Tracks historical vehicle honesty; smooths out transient noise & Needs more than $8$ beacons to converge; open to burst attacks; recommendation votes load the channel & Enforces deterministic safety override and eliminates recommendation voting flood \\
-\addlinespace
-Zhang et al.~\cite{fogvanet}, Ning et al.~\cite{ning2019mec}, Mukherjee et al.~\cite{hou2016vehicularfog} & Mobile Edge Computing (MEC) Task Offloading Heuristics & Minimizes computation delay; optimizes edge server CPU allocation & Deals only with computation offloading; has no security, trust, or attack detection model & Integrates edge ML inference directly into RSU packet scheduling pipeline \\
-\addlinespace
-Al-Heety et al.~\cite{sdnvanet}, Kamal et al.~\cite{kamal2020sdn} & Software-Defined Vehicular Networks (SDVN), OpenFlow & Centralized global topology visibility; dynamic routing rule reprogramming & The controller is a bottleneck; nothing is filtered locally; the control channel can be saturated & Combines SDN routing with Tier~1 OBU kinematic filtering to prune malicious channel load locally \\
-\addlinespace
-Sedar et al.~\cite{sedar2020reinforcement} & Deep Reinforcement Learning for Adaptive Mitigation & Autonomous policy learning; adapts to evolving attack intensities & Training converges slowly; computation is heavy; decisions cannot be interpreted & Utilizes interpretable, provably bounded decision trees and analytical Beta-Bayesian consensus \\
-\addlinespace
-Al-Rehan and Al-Raweshidy~\cite{alrehan2019machine}, Xu et al.~\cite{xu2022misbehavior} & Multi-Layer Perceptron (MLP) \& Deep Neural Networks & High offline classification accuracy on static benchmark datasets & Accuracy drops under live radio fading jitter; large memory footprint & Evaluated across live radio channel fading, sustaining high accuracy with minimal memory footprint \\
-\addlinespace
-\textbf{EdgeTrust-VANET} \newline \textbf{(Proposed Framework)}~\cite{edgetrust} & \textbf{4-Tier Hierarchy: OBU Kinematics, C++ AdaBoost, Fog Consensus, SDN Routing} & \textbf{Inference in under a microsecond, low false positive rate, local pruning of multi-hop relay load, and a pipeline audited for data leakage} & \textbf{Requires localized GPS/IMU consistency on vehicle OBUs} & \textbf{First unified architecture linking vehicle, edge RSU, regional fog, and SDN control planes into a cohesive defense} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table*}
+\subsection{Cryptographic Security and Its Limits}
+Surveys of vehicular security~\cite{raya, kargl2008secure, karagiannis2011vehicular} describe public key infrastructures in which certification authorities issue short-lived pseudonym certificates to vehicles. Pseudonym changing strategies~\cite{whyte2013security} reduce tracking but make it harder to link the behaviour of a sender over time. All of these mechanisms authenticate identity. None of them checks whether the transmitted kinematic data are physically consistent~\cite{veremi}.
 
+\subsection{Machine Learning for Misbehavior Detection}
+VeReMi~\cite{veremi} provides message logs from Veins simulations of the Luxembourg SUMO traffic scenario~\cite{codeca2015lust}. It covers five position-falsification attacks at three densities, and its extension~\cite{kamel2020veremi} adds further attacks and sensor-error models. So et al.~\cite{so2018verifying} combined plausibility checks with classifiers and reported large gains for constant offsets. Gyawali et al.~\cite{gyawali2020} combined ML with reputation. Alsarhan et al.~\cite{alrehan2019machine} optimised ML-based intrusion detection for vehicular networks, and Sedar et al.~\cite{sedar2020reinforcement} applied reinforcement learning to misbehavior detection. Ensemble methods~\cite{dietterich2000ensemble} and gradient boosting~\cite{adaboost} are common choices for tabular telemetry. Xu et al.~\cite{xu2022misbehavior} review the field and note the difficulty of moving detectors from offline datasets to deployment. Our results quantify this difficulty for one concrete case.
 
+\subsection{Trust and Reputation}
+Trust models rate senders from their past behaviour~\cite{che2022trust}. TEAM~\cite{trustsurvey} evaluates trust in context-aware vehicular networks, Tang et al.~\cite{chen2011trust} discuss ML-based trust for future vehicular networks, and Mahmood et al.~\cite{mahmood2023distributed} and Qi et al.~\cite{qi2023multidimensional} combine direct observations with indirect evidence in distributed and multi-dimensional models. Sybil detection based on distance has also been studied~\cite{remya2024sybil}. We use the simplest member of this family, an EMA of classifier evidence, and measure what it changes relative to per-message classification.
 
-The challenge of securing Vehicular Ad-hoc Networks against adversarial manipulation has spurred extensive investigation across cryptographic security, machine learning anomaly detection, behavioral trust modeling, and software-defined edge architectures. This section provides an in-depth critical analysis across these four foundational domains and establishes the explicit differentiators of the proposed framework.
+\subsection{Edge, Fog, and Software-Defined Vehicular Networks}
+Edge and multi-access edge computing move computation close to the data~\cite{shi2016edge, mao2017mec}, and vehicular edge and fog computing offload tasks to roadside infrastructure~\cite{fogvanet, ning2019mec}. Software-defined vehicular networks separate control and data planes~\cite{sdnvanet}, and trust-aware or dynamic rerouting for autonomous vehicles has been studied by members of our group~\cite{sreedhar2025survey, yalamanchili2024hybrid}. Attacks on vehicle perception are surveyed in~\cite{neethu2024perception}. Our measured contribution is limited to the RSU tier: the classifier, the trust layer, and their cost.
 
-\subsection{Cryptographic VANET Security and PKI Identity Bounds}
-
-Comprehensive surveys by Lu, Qu, and Liu~\cite{raya} and MacHardy et al.~\cite{karagiannis2011vehicular} established the state of cryptographic and access standards for vehicular environments, formulating Public Key Infrastructure (PKI) models wherein trusted Certification Authorities (CAs) issue public-private key pairs to registered vehicles. Under the IEEE 1609.2~\cite{ieee16092} standard and its European counterpart ETSI TS 103 097~\cite{etsi103097}, vehicles authenticate safety broadcasts using Elliptic Curve Digital Signature Algorithm (ECDSA) on the NIST P-256 curve. To mitigate commuter location tracking and preserve driver anonymity, Boualouache and Soua~\cite{whyte2013security} and Rabieh et al.~\cite{brech2018} analyzed Security Credential Management Systems (SCMS). SCMS architectures generate pools of short-lived pseudonym certificates, allowing vehicles to rotate cryptographic identifiers at regular temporal or spatial intervals. 
-
-Identity checks based on cryptography are also expensive, in computation as well as in communication. A single ECDSA signature verification takes between 1.2~ms and 4.5~ms of ECU processor time~\cite{kargl2008secure, karagiannis2011vehicular}. In dense traffic an OBU receives hundreds of BSMs every second, so the verification queue fills up, buffers overflow, and valid safety alerts are dropped. Revocation is slow as well. A compromised certificate is withdrawn by sending large Certificate Revocation Lists (CRLs) over the wireless interface~\cite{whyte2013security, brech2018}, and because CRLs are usually broadcast several minutes apart, an active adversary can send thousands of falsified messages in the meantime. The basic limitation is that cryptography tells the receiver who sent a message, not whether its content is true. An insider who drives a legitimate, authenticated vehicle can sign physically fabricated coordinates and the signature will still verify, so PKI gives no protection in this case~\cite{veremi, kamel2020veremi}.
-
-\subsection{Machine Learning for Vehicular Misbehavior Detection}
-
-Since PKI cannot judge the content of a message, researchers turned to data-driven Machine Learning (ML) techniques that look for abnormal vehicle kinematics. Much of this work began with the Vehicular Reference Misbehavior (VeReMi) benchmark suite, on which Kamel et al.~\cite{veremi} evaluated traditional supervised classifiers such as $k$-Nearest Neighbors ($k$-NN) and Random Forests. Kamel et al.~\cite{kamel2020veremi} later extended VeReMi to a wider range of traffic densities and to multi-sensor configurations. So et al.~\cite{so2018verifying} then showed that constant position and speed offsets are detected considerably better when kinematic plausibility checks are combined with ensemble classifiers~\cite{dietterich2000ensemble}.
-
-Deep learning was subsequently applied to vehicular intrusion detection as well. Al-Rehan and Al-Raweshidy~\cite{alrehan2019machine} surveyed deep learning frameworks in VANETs, highlighting Convolutional Neural Networks (CNNs) and Multi-Layer Perceptrons (MLPs) for traffic flow classification. In their survey of misbehavior detection algorithms, Xu, Wang, and Wang~\cite{xu2022misbehavior} point out that deep networks capture non-linear patterns but are difficult to deploy at the edge because of their computational demands. Sedar et al.~\cite{sedar2020reinforcement} applied Reinforcement Learning (RL) agents to misbehavior detection and mitigation.
-
-These detectors are hard to run on real vehicular hardware. The deep networks surveyed in~\cite{alrehan2019machine} take more than 50~MB of memory and more than 25~ms for one inference, and an automotive microcontroller has neither to spare. Many of the published results were also obtained with the ML predictor running in a separate Python process next to the network simulator. The socket communication between the two processes costs 15--30~ms per message, so the detector would miss the IEEE 1609.2 deadlines if it were deployed the same way. Sensor noise is a further problem. When each telemetry packet is scored without any history, a short Global Positioning System (GPS) multipath error is enough to raise an alarm, and the false alarm rate climbs (FAR $> 12\%$). Some reported accuracies are also too optimistic because of target leakage. If retrospective attack counters (e.g., cumulative attack attempt tallies) stay in the feature set, the model partly reads the label from its input, and the accuracy measured on the test split is not reached on unseen vehicular trajectories in live traffic~\cite{xu2022misbehavior}.
-
-\subsection{Behavioral Trust and Reputation Systems}
-
-Behavioral trust management judges how credible a node is from its past behavior over a longer observation window. Ahmad, Kerrache, and Hussain~\cite{trustsurvey} and Che et al.~\cite{che2022trust} give detailed taxonomies of vehicular trust models and divide them into entity-centric, data-centric, and hybrid schemes. An entity-centric scheme maintains a cumulative reputation for each physical node. A data-centric scheme instead rates how plausible a specific reported event (e.g., a traffic accident) is, by collecting supporting evidence from several neighboring witnesses. Tang et al.~\cite{chen2011trust} formulated intelligent trust evaluation architectures incorporating spatial and temporal correlations. Ahmad et al.~\cite{ahmad2019trust} modeled data trust probabilistically with Bayesian inference and computed the authenticity of an event from conditional likelihood ratios. Later work extended the Bayesian models with Beta-binomial distributions and Dempster-Shafer Evidence Theory~\cite{ahmad2019trust}. In the Beta model a vehicle has two counters, $\alpha$ for the packets judged cooperative and $\beta$ for the ones judged anomalous, and its trust is the posterior mean $T = \alpha / (\alpha + \beta)$~\cite{ahmad2019trust}. In~\cite{gyawali2020}, Gyawali, Qian, and Hu filter out malicious reports with a machine learning classifier that works together with reputation tracking. More recently, Mahmood et al.~\cite{mahmood2023distributed} and Qi et al.~\cite{qi2023multidimensional} proposed trust architectures for the Internet of Vehicles that are distributed and multi-dimensional, and showed that resilience to attacks improves considerably when direct observations are combined with indirect consensus.
-
-A trust model that is used without any other detector reacts slowly. Most reputation engines have to see 8 to 10 consecutive bad packets before the trust of a node is low enough for quarantine. At 10~Hz this is close to one second, which is long enough for a short burst attack. The models can also be gamed. In an ``On-Off'' attack the adversary sends honest beacons most of the time and false ones only now and then, so that its trust score stays just above the penalty threshold. Schemes that aggregate trust from witness recommendations have a further cost, because the recommendation votes are extra messages on a control channel that is already contended~\cite{che2022trust, mahmood2023distributed}.
-
-\subsection{Edge, Fog, and Software-Defined Vehicular Networks (SDVN)}
-
-Hassan, Deng, and Yin~\cite{shi2016edge} and Ranaweera, Jurcut, and Liyanage~\cite{mao2017mec} describe current edge computing and Mobile Edge Computing (MEC) architectures, whose central idea is to place compute resources close to where the data is produced. Zhang et al.~\cite{fogvanet} showed that end-to-end task execution latency drops sharply when compute-intensive processing is offloaded to roadside edge infrastructure. Ning, Huang, and Wang~\cite{ning2019mec} and Mukherjee et al.~\cite{hou2016vehicularfog} introduced vehicular fog computing, in which moving vehicles and roadside units act as opportunistic distributed computation nodes for real-time traffic management. With computation available at the Roadside Units, high-bandwidth telemetry streams can be analyzed locally and the central cloud backhaul is not overloaded.
-
-Software-Defined Vehicular Networks (SDVN), for their part, separate the network control plane from the packet-forwarding data plane underneath it~\cite{sdnvanet, kamal2020sdn}. The surveys by Al-Heety et al.~\cite{sdnvanet} and Kamal et al.~\cite{kamal2020sdn} explain how a centralized controller programs OpenFlow switch tables in order to change routing topologies at run time and to enforce security policies per flow.
-
-The SDVN and Fog architectures proposed so far nevertheless have clear shortcomings. Most of them treat security as an external, centralized service, so all raw BSMs travel over wireless links to roadside edge servers. At high vehicle densities the receive queues of the RSUs then become a bottleneck during broadcast storms. RSUs that work in isolation are also not synchronized with their neighbors, and the tracking state of a vehicle is lost at the cell boundary when it is handed over. EdgeTrust-VANET is designed to close this gap. It combines kinematic filtering on the OBU, compiled sub-microsecond inference on the RSU, consensus at the regional Fog layer, and centralized SDN routing in a single four-tier defensive hierarchy. Table~\ref{tab:prior_art} compares EdgeTrust-VANET with nine state-of-the-art frameworks along seven technological dimensions.
-
-Read row by row, Table~\ref{tab:prior_art} shows where each group of works stops. The PKI and SCMS schemes~\cite{raya, whyte2013security} authenticate the sender but accept a correctly signed message whatever its content. The ML detectors~\cite{veremi, so2018verifying} do examine the content, yet they either report false positive rates above 12\% or need 23.5~ms for one inference. The Bayesian trust models~\cite{ahmad2019trust, gyawali2020} take more than 8 beacons to converge. The edge computing works~\cite{fogvanet, ning2019mec} deal with task offloading only and have no attack detection, and in the SDVN designs~\cite{sdnvanet, kamal2020sdn} nothing is filtered before it reaches the controller. EdgeTrust-VANET, in the last row, was designed to cover these points in one framework: plausibility checks on the OBU, compiled classification on the RSU, consensus at the regional Fog layer, and trust-aware SDN routing.
-
-% =========================================================
-% III. PROPOSED ARCHITECTURE AND OPERATIONAL WORKFLOW
-% =========================================================
-
-\FloatBarrier % Keep Section II floats within Related Work
-
-\section{Proposed System Architecture and Operational Workflow}
+\section{System Design}
 \label{sec:architecture}
-
-\subsection{Architectural Overview and Design Principles}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.98\textwidth,height=0.72\textheight,keepaspectratio]{figures/architecture_4tier.png}
-\caption{Four-tier EdgeTrust-VANET architecture showing vehicle-side kinematic validation, RSU-level misbehavior detection and trust updates, regional Fog coordination, and SDN-based network control.}
-\label{fig:arch_overview}
+\includegraphics[width=0.98\textwidth,height=0.6\textheight,keepaspectratio]{figures/architecture_4tier.png}
+\caption{Four-tier EdgeTrust-VANET design. This paper evaluates the RSU classifier and the trust layer (Tier~2) and a kinematic rule set of the kind used in Tier~1. The fog and SDN tiers are described but not evaluated.}
+\label{fig:architecture}
 \end{figure*}
 
-EdgeTrust-VANET has to stay within the 100~ms latency budget of the safety applications, and it must not add load to the IEEE 802.11p control channel or to the roadside servers. Its architecture therefore follows three design principles:
-\begin{enumerate}
-    \item \textbf{Early Threat Filtering:} A physically impossible message should be caught and dropped by the vehicle that receives it, before it can spread over multi-hop wireless relays.
-    \item \textbf{Deterministic Sub-Millisecond Edge Intelligence:} The classifier at the Roadside Unit has to give its answer inside the RSU process, in well under a millisecond, and without a call to an external runtime over a socket.
-    \item \textbf{Hierarchical Consensus and Global Network Control:} What one RSU has observed about a vehicle should be combined with the observations of its neighbors at a regional level, and the SDN controller should then be able to isolate a confirmed attacker in the whole network.
-\end{enumerate}
+Fig.~\ref{fig:architecture} shows the design. Tier~1 is a kinematic plausibility check that a receiver can run on each beacon. Tier~2 is the RSU, which extracts the features of Section~\ref{sec:features} for each sender in range, scores them with a compiled classifier, and keeps an EMA trust score per sender. Tier~3 consists of regional fog nodes that would merge trust states when vehicles move between RSUs. Tier~4 is an SDN controller that would route safety traffic around links with low trust.
 
-Fig.~\ref{fig:arch_overview} shows the four tiers and the messages exchanged between them.
-
-\subsubsection{Tier 1: Vehicle OBU Kinematic Firewall}
-The firewall runs on the OBU itself, that is, on the embedded processor of the vehicle (for example an ARM Cortex-R5 or an NXP S32G automotive gateway). When vehicle $i$ receives a raw BSM broadcast from a neighboring vehicle $j$, it does not forward the message yet and first passes the payload through its local heuristic firewall. The module validates speed boundaries, longitudinal and lateral acceleration envelopes, rate of acceleration change (jerk), spatial displacement relative to prior historical beacons, and heading angular deviation. A beacon that violates any of these physical thresholds is classified as fabricated and is discarded immediately at the link layer. Because it is dropped here, the trailing vehicles do not retransmit it over further hops, and the control channel is relieved before the packet ever reaches the uplink to the roadside infrastructure (evaluated empirically in Section~\ref{sec:ablation_results}).
-
-\subsubsection{Tier 2: Edge Roadside Unit (RSU) Inference and Trust Module}
-Roadside Units are installed at road intersections. Each one covers a physical DSRC radio radius $R_{\text{RSU}}$ chosen to match the line-of-sight geometry of an urban intersection (see Table~\ref{tab:system_notations}). For every BSM that has passed Tier~1, the RSU builds a normalized 14-dimensional feature vector $\mathbf{x} \in \mathbb{R}^{14}$ (defined in Section~\ref{sec:feature_extraction}) from four groups of inputs: the instantaneous kinematics, signal attributes of the physical layer, communication metrics of the Medium Access Control (MAC) layer, and dynamic reputation parameters.
-
-Automotive deadlines are hard, so the RSU does not call an external runtime. It runs AdaBoost~\cite{adaboost, dietterich2000ensemble} and Logistic Regression inference engines that are compiled natively into its own software. The module computes the instantaneous trustworthiness evidence $E_t \in [0, 1]$ in less than a microsecond and passes it to the Exponential Moving Average (EMA) trust update engine. To keep queues from building up during traffic surges, the RSU also schedules packets with the 3-Class Strict Priority Quality-of-Service (QoS) policy given in Table~\ref{tab:qos_queues}.
-
-\begin{table}[htbp]
-\centering
-\caption{Three-Class Strict Priority Quality-of-Service (QoS) Queue Scheduling Policy at Edge Roadside Units}
-\label{tab:qos_queues}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{clp{3.8cm}c}
-\toprule
-\textbf{Priority} & \textbf{Traffic Classification} & \textbf{Payload Content \& Message Types} & \textbf{Target Latency} \\
-\midrule
-\textbf{Class 1} & \textbf{Safety-Critical Traffic} & Emergency brake alerts (EEBL), collision warnings (FCW), active road hazard alerts, immediate MAC quarantine advisories & $< 2.0\,\text{ms}$ \\
-\addlinespace
-\textbf{Class 2} & \textbf{Network Control \& Trust} & Inter-RSU state digests, Regional Fog consensus sync packets, OpenFlow SDN flow table modifications & $< 10.0\,\text{ms}$ \\
-\addlinespace
-\textbf{Class 3} & \textbf{Best-Effort Telemetry} & Routine periodic mobility updates, background traffic flow analytics, non-urgent vehicle diagnostics & $< 100.0\,\text{ms}$ \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\subsubsection{Tier 3: Regional Fog Computing and Consensus Ledger Module}
-Edge RSUs are grouped into regional clusters managed by Regional Fog Computing Nodes ($\text{fog}[0..1]$). The main difficulty in such local edge deployments is the handover discrepancy at cell boundaries: when a vehicle moves from one RSU to the adjacent one ($A$ and $B$), the two often hold different trust scores for it, because of localized shadowing, multipath fading, or unequal numbers of observation samples. 
-
-When inter-RSU trust divergence exceeds the physical tolerance boundary $\epsilon_{\text{tol}}$ (formulated in \eqref{eq:divergence} and Table~\ref{tab:system_notations}), the Regional Fog Node executes an observation-weighted Beta-Bayesian consensus algorithm over a rolling sliding window of duration $W_{\text{fog}}$ (matching typical intersection crossing durations, specified in Table~\ref{tab:system_notations}). For safety, if either RSU has confirmed malicious behavior ($T < T_{\text{block}}$, derived analytically from Bayes risk in Section~\ref{sec:bayes_derivation}), the consensus applies a deterministic safety-first override, so that evidence of an active attack cannot be watered down by a neighboring tower that has made fewer observations. The Regional Fog nodes write the consensus states to a persistent ledger, from which trust is restored immediately (warm start) at each handover.
-
-\subsubsection{Tier 4: SDN Controller and Trust-Aware Routing Module}
-At the top of the architecture, a Software-Defined Networking (SDN) Controller, which is logically centralized, has a network-wide view of all RSUs, Fog nodes, and vehicular forwarding links. EdgeTrust-VANET is nevertheless a hybrid hierarchy in which the edge can operate by itself: local threat filtering (Tier~1), ML inference (Tier~2), and regional consensus (Tier~3) all run autonomously on the distributed edge nodes. The SDN controller works asynchronously and only optimizes routes. If the backhaul is disconnected or the controller is down, the RSUs and Fog nodes carry on with local quarantine and geographical forwarding and the service is not interrupted, so the controller is not a single point of failure. The controller communicates through OpenFlow over high-speed backhaul links and represents the vehicular communication graph as a weighted network that changes over time.
-
-Multi-hop forwarding paths are computed with a modified Dijkstra algorithm in which the cost of a link grows as the trust scores of its nodes fall. This gives three forwarding zones:
-\begin{itemize}
-    \item \textbf{Trusted Zone ($T \ge T_{\text{trust}}$):} Packets are forwarded on the ordinary shortest path, and the link cost stays at its minimum.
-    \item \textbf{Degraded Forwarding Zone ($T_{\text{block}} \le T < T_{\text{trust}}$):} The suspect vehicle is flagged for enhanced RSU inspection; the SDN controller imposes a severe routing cost penalty, dynamically detouring safety-critical multi-hop traffic around the degraded node without prematurely severing basic network connectivity.
-    \item \textbf{Quarantined Zone ($T < T_{\text{block}}$):} Link cost becomes infinite ($C_{ij} \to \infty$); the controller pushes OpenFlow drop rules to all managed RSUs and distributes lightweight ephemeral MAC quarantine filters to neighboring OBUs without saturating the wireless channel with global Certificate Revocation Lists (CRLs). Permanent cryptographic revocation is asynchronously escalated to the off-line SCMS Misbehavior Authority (MA).
-\end{itemize}
-
-Algorithm~\ref{alg:edgetrust} formally outlines the complete multi-tier algorithmic decision workflow executed across the four tiers of the EdgeTrust-VANET framework.
-
-\begin{algorithm}[t]
-\caption{EdgeTrust-VANET Multi-Tier Decision Workflow}
-\label{alg:edgetrust}
-\footnotesize
-\begin{algorithmic}[1]
-\REQUIRE Inbound BSM from node $j$ with telemetry $(x,y,v,\theta,a,t_{\text{msg}})$
-\ENSURE Verdict $\in \{\textsc{Accept}, \textsc{DegradedRoute}, \textsc{Quarantine}\}$
-\STATE \textbf{// Tier 1: Client-Side OBU Kinematic Heuristic Firewall}
-\IF{$v_j > v_{\text{max}}$ \OR $|a_j| > a_{\text{max}}$ \OR $|\Delta a/\Delta t| > j_{\text{max}}$}
-    \STATE Drop beacon locally; Halt multi-hop forwarding \COMMENT{Prunes invalid BSMs locally}
-\ENDIF
-\STATE $\Delta d_{\text{max}} \leftarrow v_{\text{last}}\Delta t + \frac{1}{2}a_{\text{max}}(\Delta t)^2 + \epsilon_{\Delta d}$
-\IF{$\Delta d > \Delta d_{\text{max}}$ \OR $\Delta \theta > \omega_{\text{max}}\Delta t$}
-    \STATE Discard beacon at the OBU; do not relay it
-\ENDIF
-\STATE \textbf{// Tier 2: ML Classification at the Edge RSU}
-\IF{sender is within RSU range ($d \le R_{\text{RSU}}$)}
-    \STATE Extract 14-dimensional feature vector $\mathbf{x} \in \mathbb{R}^{14}$ (Section~\ref{sec:feature_extraction})
-    \STATE $E_t \leftarrow \text{Inference}_{\text{ML}}(\mathbf{x})$ \COMMENT{Sub-$\mu$s compiled native execution}
-\ENDIF
-\STATE $\gamma(\tau) \leftarrow \exp\left(-\lambda \cdot \max(0, \tau - T_{\text{grace}})\right)$ \COMMENT{Staleness discount}
-\STATE $T_t(j) \leftarrow \alpha \cdot T_{t-1}(j) + (1-\alpha) \cdot (E_t \cdot \gamma(\tau))$
-\STATE \textbf{// Tier 3: Regional Fog Bayesian Consensus}
-\IF{Inter-RSU divergence $|T_A(j) - T_B(j)| > \epsilon_{\text{tol}}$}
-    \STATE $T_t(j) \leftarrow \dfrac{N_A T_A(j) + N_B T_B(j)}{N_A + N_B}$
-    \IF{$\min(T_A(j), T_B(j)) < T_{\text{block}}$}
-        \STATE $T_t(j) \leftarrow \min(T_A(j), T_B(j))$ \COMMENT{Safety override}
-    \ENDIF
-\ENDIF
-\STATE \textbf{// Tier 4: Centralized SDN Controller Adaptive Forwarding}
-\IF{$T_t(j) < T_{\text{block}}$}
-    \STATE Broadcast Road Safety Advisory; Blacklist MAC; Push OpenFlow Drop Rule
-    \RETURN \textsc{Quarantine}
-\ELSIF{$T_t(j) < T_{\text{trust}}$}
-    \STATE SDN assigns penalized link cost: $C_{ij} \leftarrow d_{ij} / (T_{\text{block}} \cdot T_t(j))$
-    \RETURN \textsc{DegradedRoute}
-\ELSE
-    \STATE SDN assigns optimal link cost: $C_{ij} \leftarrow d_{ij} / (T_i \cdot T_j)$
-    \RETURN \textsc{Accept}
-\ENDIF
-\end{algorithmic}
-\end{algorithm}
-
-% =========================================================
-% IV. MATHEMATICAL FORMULATIONS AND THEORETICAL MODELING
-% =========================================================
-
-\section{Mathematical Formulations and Theoretical Modeling}
-\label{sec:math_formulations}
-
-This section details the mathematical formulations governing physical kinematic validation, 14-dimensional feature representation, dynamic trust decay, Regional Fog Bayesian consensus, and SDN link cost penalization. All equations below include explicit variable definitions and use operating parameters grounded in the evaluation setup.
-
-\subsection{Notation, Constants, and Operating Parameters}
-\label{sec:system_notations}
-
-All mathematical symbols, physical constants, protocol defaults, and tuned parameters referenced throughout the derivations are collected in Table~\ref{tab:system_notations}.
-
-\begin{table*}[t]
-\centering
-\caption{System Mathematical Notations, Physical Constants, and Operating Parameters}
-\label{tab:system_notations}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lp{8.2cm}cc}
-\toprule
-\textbf{Symbol} & \textbf{Description} & \textbf{Default / Standard Value} & \textbf{Physical Units} \\
-\midrule
-$g$ & Gravitational acceleration & $9.81$ & $\text{m/s}^2$ \\
-$\mu$ & Friction coefficient between tire and clean dry asphalt & $0.80$ & Dimensionless \\
-$v_{\text{max}}$ & Upper limit on the forward speed of a vehicle & $50.0$ ($180\,\text{km/h}$) & $\text{m/s}$ \\
-$a_{\text{max}}$ & Upper limit on longitudinal acceleration or deceleration & $8.0$ & $\text{m/s}^2$ \\
-$j_{\text{max}}$ & Upper limit on the chassis jerk of a vehicle & $20.0$ & $\text{m/s}^3$ \\
-$\omega_{\text{max}}$ & Upper limit on the angular yaw rate of a vehicle & $65.0$ (urban) / $45.0$ (hwy) & $^\circ/\text{s}$ \\
-$\epsilon_{\Delta d}$ & Displacement uncertainty between two successive GNSS fixes ($\sqrt{2}\epsilon_{\text{GPS}}$) & $3.54$ & $\text{m}$ \\
-$f_{\text{BSM}}$ & Nominal Basic Safety Message broadcast frequency & $10.0$ & $\text{Hz}$ \\
-$\Delta t$ & Nominal inter-beacon arrival interval ($1/f_{\text{BSM}}$) & $0.10$ ($100\,\text{ms}$) & $\text{s}$ \\
-$R_{\text{RSU}}$ & DSRC radio communication coverage radius of RSU & $85.0$ & $\text{m}$ \\
-$\mathbf{P}_j(t)$ & 2D Cartesian coordinates $[p_x(t), p_y(t)]^T$ of vehicle $j$ & Dynamic & $\text{m}$ \\
-$\Delta d$ & Planar Euclidean displacement between consecutive beacons & $\|\mathbf{P}_j(t_{\text{curr}}) - \mathbf{P}_j(t_{\text{last}})\|$ & $\text{m}$ \\
-$\Delta d_{\text{max}}$ & Maximum physically admissible kinematic displacement & \eqref{eq:disp_bound} & $\text{m}$ \\
-$\Delta \theta_j$ & Heading angular difference between consecutive reports & \eqref{eq:heading_bound} & $^\circ$ \\
-$a_c$ & Centripetal cornering acceleration on curved roadways & \eqref{eq:centripetal} & $\text{m/s}^2$ \\
-$R$ & Roadway curve radius & Segment-dependent & $\text{m}$ \\
-$\mathbf{x}$ & Normalized 14-dimensional telemetry feature vector & $\mathbb{R}^{14}$ (Section~\ref{sec:feature_extraction}) & Mixed \\
-$E_t$ & Instantaneous trustworthiness evidence score & Predicted probability $\in [0, 1]$ & Dimensionless \\
-$T_t(j)$ & Dynamic Exponential Moving Average (EMA) trust score & Dynamic $\in [0, 1]$ & Dimensionless \\
-$\alpha$ & Historical trust retention / forgetting factor & $0.70$ (Pareto-optimal) & Dimensionless \\
-$\tau$ & Network transmission latency / packet delivery jitter & $t_{\text{curr}} - t_{\text{msg}}$ & $\text{s}$ \\
-$T_{\text{grace}}$ & Latency grace window before staleness discounting & $0.300$ ($300\,\text{ms}$) & $\text{s}$ \\
-$\lambda$ & Exponential temporal staleness decay constant & $1.5$ & $\text{s}^{-1}$ \\
-$\gamma(\tau)$ & Exponential staleness discount factor & \eqref{eq:staleness} $\in (0, 1]$ & Dimensionless \\
-$\hat{\mathbf{P}}$ & Dead-reckoning predicted spatial position vector & \eqref{eq:dead_reckoning} & $\text{m}$ \\
-$\epsilon_{\text{tol}}$ & Inter-RSU handover trust divergence tolerance & $0.20$ (Fading-derived) & Dimensionless \\
-$W_{\text{fog}}$ & Regional Fog rolling consensus observation window & $10.0$ & $\text{s}$ \\
-$N_A, N_B$ & Beacon observation counts accumulated at RSUs $A$ and $B$ & Integer count $\ge 0$ & Integer \\
-$T_{\text{block}}$ & Malicious vehicle quarantine / isolation threshold & $0.40$ (Min. Bayes risk) & Dimensionless \\
-$T_{\text{trust}}$ & Trusted shortest-path routing threshold & $0.70$ & Dimensionless \\
-$C_{ij}$ & Trust-penalized SDN dynamic forwarding link cost & \eqref{eq:sdn_cost} & Cost units \\
-$d_{ij}$ & Physical Euclidean distance between nodes $i$ and $j$ & Dynamic & $\text{m}$ \\
-\bottomrule
-\end{tabular}%
-}
-\end{table*}
-
-\subsection{Tier 1: Kinematic Plausibility Bounds}
-
-The Tier~1 firewall relies on the fact that a road vehicle cannot move arbitrarily. Its motion is limited by Newtonian mechanics, by the friction between tire and road ($\mu \approx 0.8$ on dry asphalt), and by how fast a driver can turn the steering wheel. Every incoming beacon is therefore tested against three limits, on speed, on acceleration, and on jerk:
-
+\subsection{Tier 1: Kinematic Plausibility Rule}
+\label{sec:kinematic}
+A message is flagged if the reported speed exceeds $v_{\max} = 50$~m/s, if the absolute acceleration exceeds $a_{\max} = 8$~m/s$^2$, if the heading differs from the direction of travel by more than $90^\circ$, or if the displacement residual (Section~\ref{sec:features}) exceeds the bound
 \begin{equation}
-\begin{aligned}
-v_j(t) &\in [0,\, v_{\mathrm{max}}], \qquad \lvert a_j(t) \rvert \le a_{\mathrm{max}}, \\
-\left\lvert \frac{\Delta a_j(t)}{\Delta t} \right\rvert &\le j_{\mathrm{max}}
-\end{aligned}
+r_t > \tfrac{1}{2} a_{\max} \Delta t^2 + \epsilon_d, \qquad \epsilon_d = 3.54~\text{m},
 \label{eq:kin_bounds}
 \end{equation}
-where $v_j(t)$ and $a_j(t)$ are the speed and the longitudinal acceleration reported by vehicle $j$, and the third inequality limits the jerk. The three limits are listed in Table~\ref{tab:system_notations}. They describe what a passenger vehicle can physically do and not how it is normally driven: $v_{\text{max}} = 50.0\,\text{m/s}$ is 180~km/h, $a_{\text{max}} = 8.0\,\text{m/s}^2$ is full emergency braking on dry asphalt, and $j_{\text{max}} = 20.0\,\text{m/s}^3$ is the jerk when ABS braking sets in.
+where $\Delta t$ is the time since the previous message of the same sender and $\epsilon_d$ allows for position noise. In Section~\ref{sec:sim_results} the rule is applied to the logged RSU features.
 
-To eliminate teleportation and sudden coordinate jump attacks (VeReMi Attacks 1, 2, and 7), the planar Euclidean displacement $\Delta d$ between two consecutive beacons received from vehicle $j$ separated by elapsed duration $\Delta t = t_{\text{curr}} - t_{\text{last}}$ must satisfy the Kinematic Displacement Bound:
+\subsection{Tier 2: Classifier Evidence and EMA Trust}
+For a message with feature vector $\mathbf{x}_t$, the classifier gives $P(\text{malicious}\mid\mathbf{x}_t)$, and the evidence that the message is honest is
 \begin{equation}
-\begin{aligned}
-\Delta d &= \|\mathbf{P}_j(t_{\text{curr}}) - \mathbf{P}_j(t_{\text{last}})\| \\
-&\le v_j(t_{\text{last}})\Delta t + \frac{1}{2}a_{\text{max}}(\Delta t)^2 + \epsilon_{\Delta d}
-\end{aligned}
-\label{eq:disp_bound}
-\end{equation}
-where $\mathbf{P}_j(t) = [p_x(t), p_y(t)]^T$ denotes the reported Cartesian coordinates in meters, and $\epsilon_{\Delta d} = \sqrt{2}\epsilon_{\text{GPS}} \approx 3.54\,\text{m}$ represents the differential 95th-percentile positioning uncertainty envelope arising from the subtraction of two consecutive independent GNSS fixes ($\epsilon_{\text{GPS}} = 2.5\,\text{m}$).
-
-
-In the numerical evaluation below, $D$ denotes the measured Euclidean displacement $\Delta d$ between consecutive reported positions, whereas $D_{\max}$ denotes the maximum physically admissible displacement calculated using \eqref{eq:disp_bound}. The symbol $\theta$ denotes the reported vehicle heading; $\Delta\theta$ is the smallest angular difference between consecutive headings, accounting for wrap-around at $360^\circ$. Thus, $D$ is measured in metres and $\theta$ and $\Delta\theta$ are measured in degrees. With a beacon interval of $100$~ms, the configured yaw-rate limits allow a heading change of at most $6.5^\circ$ in urban maneuvers ($\omega_{\text{max}} = 65.0^\circ/\text{s}$) and $4.5^\circ$ on highway segments ($\omega_{\text{max}} = 45.0^\circ/\text{s}$).
-
-Furthermore, directional heading changes must satisfy angular yaw rate continuity:
-\begin{equation}
-\begin{aligned}
-\Delta \theta_j &= \min\left(|\theta_{\text{curr}} - \theta_{\text{last}}|, \; 360^\circ - |\theta_{\text{curr}} - \theta_{\text{last}}|\right) \\
-&\le \omega_{\text{max}} \Delta t
-\end{aligned}
-\label{eq:heading_bound}
-\end{equation}
-where $\theta \in [0, 360^\circ)$ represents the compass heading angle, and $\omega_{\text{max}} = 65.0^\circ/\text{s}$ (urban turns) / $45.0^\circ/\text{s}$ (highway cruising) denotes the maximum physical angular yaw rate of passenger vehicles under non-spinout conditions. Finally, centripetal acceleration on curved roadway segments with radius $R$ is constrained by road adhesion as formulated in \eqref{eq:centripetal}:
-\begin{equation}
-a_c = \frac{v_j^2}{R} \le \mu g \approx 7.85\,\text{m/s}^2
-\label{eq:centripetal}
-\end{equation}
-where $g = 9.81\,\text{m/s}^2$ is gravitational acceleration. Table~\ref{tab:kinematic_bounds} summarizes the physical failure criteria behind each Tier~1 invariant and the attack vectors it blocks locally, whereas Table~\ref{tab:kinematic_examples} illustrates how individual beacon reports are accepted or rejected under the displacement ($v_{\text{last}}=20$~m/s, $\Delta t=0.1$~s, giving $D_{\max}=20(0.1)+\frac{1}{2}(8)(0.1)^2+3.54=5.58$~m) and heading constraints. These worked numbers only illustrate the inequality evaluation and are not presented as experimental measurements.
-\begin{table}[htbp]
-\centering
-\caption{Illustrative Numerical Evaluation of Displacement and Heading Constraints}
-\label{tab:kinematic_examples}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{cccccc}
-\toprule
-\textbf{\relax $D$ (m)} & \textbf{\relax $D_{\max}$ (m)} & \textbf{\relax $\theta_{\text{last}}$} & \textbf{\relax $\theta_{\text{curr}}$} & \textbf{\relax $\Delta\theta$} & \textbf{Decision} \\
-\midrule
-3.80 & 5.58 & $30^\circ$ & $33^\circ$ & $3^\circ$ & Accept \\
-5.58 & 5.58 & $30^\circ$ & $36.5^\circ$ & $6.5^\circ$ & Accept (boundary) \\
-6.20 & 5.58 & $30^\circ$ & $33^\circ$ & $3^\circ$ & Drop (distance) \\
-3.80 & 5.58 & $30^\circ$ & $37.5^\circ$ & $7.5^\circ$ & Drop (heading) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\begin{table}[htbp]
-\centering
-\caption{Tier 1 OBU Kinematic Invariants, Violation Criteria, and Blocked Threats}
-\label{tab:kinematic_bounds}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{L{1.9cm}cL{2.9cm}L{2.2cm}}
-\toprule
-\textbf{Kinematic Invariant} & \textbf{Eq.} & \textbf{Physical Violation Criterion} & \textbf{Attack Mechanism Blocked} \\
-\midrule
-Speed Envelope & \eqref{eq:kin_bounds} & Claimed velocity exceeds road mechanical limit & Unbounded velocity inflation \\
-Acceleration Envelope & \eqref{eq:kin_bounds} & Deceleration exceeds dry-asphalt braking grip & Extreme panic-brake spoofing \\
-Jerk Continuity & \eqref{eq:kin_bounds} & Step jump in longitudinal acceleration & Sudden-stop discontinuities \\
-Displacement Continuity & \eqref{eq:disp_bound} & Frame shift exceeds reachable distance plus GNSS error & Teleportation and coordinate jumps \\
-Yaw-Rate Continuity & \eqref{eq:heading_bound} & Inter-beacon heading turn exceeds steering dynamics & Reversed or discontinuous headings \\
-Centripetal Traction & \eqref{eq:centripetal} & Lateral cornering force exceeds tire adhesion & High-speed zigzag fabrication \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\subsection{Tier 2: 14-Dimensional Telemetry Representation and Feature Extraction}
-\label{sec:feature_extraction}
-
-When a BSM traverses the radio coverage radius $R_{\text{RSU}}$ ($85.0\,\text{m}$) of a roadside tower, the RSU extracts a normalized 14-dimensional feature vector $\mathbf{x} \in \mathbb{R}^{14}$ defined in \eqref{eq:feature_vector}:
-\begin{equation}
-\begin{split}
-\mathbf{x} = [ & p_x, p_y, v, \theta, a, N_{\text{sent}}, N_{\text{rcv}}, \\
-& \rho_{\text{drop}}, L, N_{\text{retx}}, P_{\text{RSSI}}, T_{\text{local}}(t-1), \bar{T}_{\text{neighbor}}, T_{\text{hist}} ]^T \in \mathbb{R}^{14}
-\end{split}
-\label{eq:feature_vector}
-\end{equation}
-
-The 14-dimensional feature vector $\mathbf{x}$ defined in \eqref{eq:feature_vector} systematically synthesizes three operational telemetry dimensions defined in Table~\ref{tab:system_notations}:
-\begin{enumerate}
-    \item \textbf{Kinematic Spatiotemporal State ($35.21\%$ Gini importance):} Planar Cartesian coordinates ($p_x, p_y$, accounting for $13.75\%$ and $14.73\%$ Gini importance), speedometer velocity magnitude ($v = \sqrt{v_x^2 + v_y^2}$, $3.57\%$), compass heading direction ($\theta = \text{atan2}(v_y, v_x)$, $2.71\%$), and instantaneous acceleration ($a = \Delta v / \Delta t$, $0.45\%$).
-    \item \textbf{Network and MAC Communication Quality ($8.93\%$ Gini importance):} Cumulative transmitted beacons ($N_{\text{sent}}$, $1.62\%$), successfully received beacons ($N_{\text{rcv}}$, $1.90\%$), packet drop ratio ($\rho_{\text{drop}} = 1 - N_{\text{rcv}} / N_{\text{expected}}$, $2.50\%$), transmission air latency ($L = t_{\text{recv}} - t_{\text{msg}}$, $1.93\%$), 802.11p MAC retry counter ($N_{\text{retx}}$, $0.25\%$), and received signal strength indication ($P_{\text{RSSI}}$, $0.72\%$).
-    \item \textbf{Dynamic Trust and Neighborhood Reputation ($55.86\%$ Gini importance):} Prior cached local RSU reputation ($T_{\text{local}}(t-1)$, $14.29\%$), 85~m localized neighbor consensus via KD-Tree spatial lookup ($\bar{T}_{\text{neighbor}}$, $14.36\%$), and multi-window historical reputation ($T_{\text{hist}}$, $27.21\%$).
-\end{enumerate}
-To guarantee temporal causality and eliminate circular dependencies, all trust attributes in $\mathbf{x}$ are derived strictly from preceding observation intervals ($t-1$ or earlier). Newly observed vehicles without prior interaction history are initialized with a neutral probationary trust score $T_0 = 0.50$, preventing Sybil attackers from exploiting a clean-slate fully trusted status. The individual Gini feature importances are illustrated in Fig.~\ref{fig:feature_importance}.
-
-\subsection{Multi-Factor Evidence Fusion and Exponential Moving Average Trust}
-
-The instantaneous trustworthiness evidence $E_t \in [0, 1]$ is the probability, as predicted by the classifier, that the observed beacon is honest:
-\begin{equation}
-E_t = P(\mathrm{Honest} \mid \mathbf{x}) = 1 - P(\mathrm{Malicious} \mid \mathbf{x})
+E_t = 1 - P(\text{malicious} \mid \mathbf{x}_t).
 \label{eq:evidence_def}
 \end{equation}
-The edge ML predictor is trained from data and does not use fixed linear weights chosen by hand. It learns non-linear decision boundaries in which kinematic plausibility, the integrity of the communication, and the reputation among neighbors are combined in a single score.
-
-The stored reputation of a vehicle is then updated as an Exponential Moving Average (EMA) of this evidence:
+The trust score of the sender is updated as
 \begin{equation}
-T_t = \alpha\, T_{t-1} + (1-\alpha)\, E_t\, \gamma(\tau)
+T_t = \alpha\,T_{t-1} + (1-\alpha)\,E_t, \qquad T_0 = 0.5,
 \label{eq:ema_trust}
 \end{equation}
-in which the forgetting factor is $\alpha = 0.70$.
-
-If a message arrives with a transmission delay $\tau = t_{\text{curr}} - t_{\text{msg}}$, the RSU estimates where the vehicle should be by kinematic dead reckoning:
-\begin{equation}
-\hat{\mathbf{P}} = \mathbf{P}_{\mathrm{reported}} + \mathbf{v}\,\tau + \tfrac{1}{2}\,\mathbf{a}\,\tau^{2}
-\label{eq:dead_reckoning}
-\end{equation}
-Packets that arrive later than the accepted DSRC grace window ($T_{\text{grace}} = 300\,\text{ms}$) are discounted by the exponential staleness penalty of \eqref{eq:staleness}:
-\begin{equation}
-\gamma(\tau) = \exp\left(-\lambda \cdot \max(0, \tau - T_{\text{grace}})\right)
-\label{eq:staleness}
-\end{equation}
-where the decay coefficient is $\lambda = 1.5\,\text{s}^{-1}$.
-
-\subsection{Mathematical Trust Decay Trajectory: Step-by-Step Numerical Example}
-
-To demonstrate the deterministic isolating power of \eqref{eq:ema_trust}, consider an initially reputable vehicle ($T_0 = 1.000$) that suddenly initiates False Data Injection attacks, transmitting malicious payloads resulting in evidence scores $E_t = 0.10$ under zero transmission delay ($\gamma(\tau) = 1.0$). Applying $\alpha = 0.70$:
+and a message is flagged when $T_t < T_{\text{block}}$. A larger forgetting factor $\alpha$ gives a smoother score that reacts more slowly. The earlier version used $\alpha = 0.7$ and $T_{\text{block}} = 0.4$. In this version both values are selected on validation data (Section~\ref{sec:trust_results}). Fig.~\ref{fig:trust_decay} illustrates \eqref{eq:ema_trust} for a sender that starts at $T = 1$ and then sends messages with $E_t = 0.1$:
 \begin{align}
-T_1 &= 0.70(1.000) + 0.30(0.10) = 0.730 \quad [\text{Trusted}] \nonumber \\
-T_2 &= 0.70(0.730) + 0.30(0.10) = 0.541 \quad [\text{Degraded}] \nonumber \\
-T_3 &= 0.70(0.541) + 0.30(0.10) = 0.409 \quad [\text{Degraded}] \nonumber \\
-T_4 &= 0.70(0.409) + 0.30(0.10) = \mathbf{0.316} \quad [\mathbf{Quarantine}]
+T_1 &= 0.7(1.000) + 0.3(0.1) = 0.730 \nonumber\\
+T_2 &= 0.7(0.730) + 0.3(0.1) = 0.541 \nonumber\\
+T_3 &= 0.7(0.541) + 0.3(0.1) = 0.409 \nonumber\\
+T_4 &= 0.7(0.409) + 0.3(0.1) = 0.316.
 \label{eq:worked_decay}
 \end{align}
-The score is below 0.70 after the second malicious beacon, so the vehicle is in the Degraded Forwarding Zone 0.2~s after the attack starts (beacons arrive at 10~Hz). After the fourth beacon, at 0.4~s, the score is $T_4 = 0.316$, which is below the quarantine threshold of 0.40 \eqref{eq:worked_decay}.
-
-
-Table~\ref{tab:trust_trajectory} lists the same four steps together with the zone that the vehicle is in after each one.
-\begin{table}[htbp]
-\centering
-\caption{Trust Score Over Four Consecutive Malicious Beacons}
-\label{tab:trust_trajectory}
-\begin{tabular}{cccl}
-\toprule
-\textbf{Beacon} & \textbf{Evidence $E_t$} & \textbf{Trust $T_t$} & \textbf{Classification} \\
-\midrule
-Initial & -- & 1.000 & Trusted \\
-1 & 0.10 & 0.730 & Trusted \\
-2 & 0.10 & 0.541 & Degraded \\
-3 & 0.10 & 0.409 & Degraded \\
-4 & 0.10 & 0.316 & Quarantined \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Tier 3: Inter-RSU Divergence and Beta-Bayesian Fog Consensus}
-
-When vehicle $j$ traverses overlapping coverage boundaries between adjacent RSUs ($A$ and $B$), the Regional Fog Node evaluates trust divergence:
-\begin{equation}
-\Delta T_{AB}(j) = |T_{\text{RSU}_A}(j) - T_{\text{RSU}_B}(j)| > \epsilon_{\text{tol}}
-\label{eq:divergence}
-\end{equation}
-The RSUs do not send their raw packet logs to the Fog node for this. Each RSU reports two counts per vehicle, and the Fog node treats them as the parameters of a Beta distribution. Let vehicle $j$ have a prior reputation $\text{Beta}(\alpha_0, \beta_0)$. When RSU $A$ logs $N_A$ verified beacon observations containing $s_A$ positive (honest) and $f_A$ negative (deviant) classifications ($N_A = s_A + f_A$, with local trust $T_A = s_A/N_A$), and adjacent RSU $B$ logs $N_B = s_B + f_B$ with $T_B = s_B/N_B$, the Regional Fog Node executes a conjugate Bayesian update:
-\begin{equation}
-\text{Beta}_{\text{Fog}}(j) \sim \text{Beta}\left(\alpha_0 + s_A + s_B, \; \beta_0 + f_A + f_B\right)
-\label{eq:beta_update}
-\end{equation}
-Under an uninformative prior ($\alpha_0 = \beta_0 = 1$) across a sliding window of duration $W_{\text{fog}}$, the expected posterior reputation $\mathbb{E}[T]$ from \eqref{eq:beta_update} reduces directly to the observation-weighted consensus score in \eqref{eq:fog_consensus}:
-\begin{equation}
-T_{\text{Fog}}(j) = \frac{N_A T_{\text{RSU}_A}(j) + N_B T_{\text{RSU}_B}(j)}{N_A + N_B}
-\label{eq:fog_consensus}
-\end{equation}
-Crucially, to preserve life-critical safety during handovers, if either RSU detects confirmed malicious activity below the quarantine threshold, a deterministic safety-first override is enforced globally:
-\begin{equation}
-\begin{aligned}
-&\min(T_A(j), T_B(j)) < T_{\text{block}} \\
-&\quad \implies T_{\text{Fog}}(j) = \min(T_A(j), T_B(j))
-\end{aligned}
-\label{eq:safety_override}
-\end{equation}
-This ensures that confirmed adversarial behavior detected at one tower is never diluted by an adjacent tower that has collected fewer observations. The override has two safeguards against an RSU that is faulty or has been tampered with. It is applied only if the RSU that reports $T < T_{\text{block}}$ has observed at least $N_{\text{min}} = 10$ beacons from the vehicle, and the counts $N_A$ and $N_B$ cannot exceed the capacity of the sliding window, which is $W_{\text{fog}} \cdot f_{\text{beacon}} = 100$ beacons. A single RSU with a few observations can therefore not quarantine an honest vehicle, and it cannot inflate its weight in \eqref{eq:fog_consensus} either.
-
-Table~\ref{tab:fog_consensus_results} gives the handover measurements recorded in OMNeT++ for four cases. In the first case the two RSUs differ by only 0.06, which is inside the tolerance $\epsilon_{\text{tol}} = 0.20$, and the vehicle stays on the trusted route. In the second case shadowing at RSU~$B$ pulls its score down to 0.620 while RSU~$A$ still reports 0.850. The difference of 0.23 exceeds the tolerance, the weighted consensus gives $T_{\text{Fog}} = 0.782$, and the vehicle is not penalized for the signal dip. The third case is an attacker that RSU~$A$ has already scored at 0.280 over 55 beacons and that enters the range of RSU~$B$, which has only 12 beacons and still reports 0.820. Here the override of \eqref{eq:safety_override} sets $T_{\text{Fog}} = 0.280$, so the attacker does not get a clean start at the new tower. In the fourth case both RSUs already report scores below $T_{\text{block}}$, and the lower one, 0.120, is kept.
-
-\begin{table}[htbp]
-\centering
-\caption{Regional Fog Trust-Consensus Evaluation Under Multi-RSU Handovers}
-\label{tab:fog_consensus_results}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{L{2.0cm}cccccL{2.1cm}}
-\toprule
-\textbf{Handover Scenario} & $T_A$ & $T_B$ & $N_A$ & $N_B$ & $T_{\text{Fog}}$ & \textbf{Network Action} \\
-\midrule
-Normal Handover (Benign) & 0.880 & 0.820 & 48 & 32 & 0.856 & Accepted (Trusted Route) \\
-Shadowing Drift Discrepancy & 0.850 & 0.620 & 60 & 25 & 0.782 & Weighted Consensus ($T \ge T_{\text{trust}}$) \\
-Active Attack Boundary Incursion & 0.280 & 0.820 & 55 & 12 & 0.280 & Quarantined (Safety Override) \\
-Persistent Adversary Across RSUs & 0.180 & 0.120 & 45 & 40 & 0.120 & Quarantined (Confirmed Attack) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\subsection{Tier 4: Software-Defined Trust-Penalized Shortest Path Routing}
-
-The SDN controller keeps the vehicular communication graph as a weighted graph $G = (V, E)$ whose weights change with the trust scores. The cost $C_{ij}$ of the link between nodes $i$ and $j$ is defined piecewise:
-\begin{equation}
-C_{ij} = \begin{cases} 
-\dfrac{d_{ij}}{T_i \cdot T_j}, & T_i \ge T_{\text{trust}} \text{ and } T_j \ge T_{\text{trust}} \\[7pt] 
-\dfrac{d_{ij}}{T_{\text{block}} \cdot \min(T_i, T_j)}, & T_{\text{block}} \le \min(T_i, T_j) < T_{\text{trust}} \\[7pt] 
-\infty, & \min(T_i, T_j) < T_{\text{block}} 
-\end{cases}
-\label{eq:sdn_cost}
-\end{equation}
-where $d_{ij}$ is the Euclidean distance between nodes $i$ and $j$. The three cases of \eqref{eq:sdn_cost} correspond to the three forwarding zones of Section~\ref{sec:architecture}. If both nodes have $T \ge 0.70$, the distance is divided by $T_i \cdot T_j \ge 0.49$, so the cost is at most about twice the distance and the link is used normally. If the lower of the two scores lies between 0.40 and 0.70, the divisor becomes $T_{\text{block}} \cdot \min(T_i, T_j) < 0.28$, the cost is more than 3.5 times the distance, and the shortest-path search prefers other links for safety traffic. A node with $T < 0.40$ gets an infinite cost ($C_{ij} = \infty$). The controller then installs OpenFlow drop rules and the neighbors filter its MAC address, and both take effect at once. A Certificate Revocation List (CRL) would need minutes to reach the same vehicles.
-
-The routing rule was tested in OMNeT++ / Veins, and Table~\ref{tab:sdn_cost_examples} gives the results.
-
-\textbf{Experimental Methodology for Table~\ref{tab:sdn_cost_examples}:} The test network was a multi-hop mesh of 16 vehicular relays and RSUs, placed in the urban and in the highway environment. Source vehicles sent Class-1 EEBL alerts of 100 bytes at 10~Hz. Four scenarios were run:
-\begin{enumerate}
-    \item \textbf{Nominal Arterial Transit:} This is the reference case. All relays have $T \ge 0.70$ and all backhaul links are up.
-    \item \textbf{Backhaul Link Cut ($t = 5.0\,\text{s}$):} At $t = 5.0\,\text{s}$ the backhaul link between RSU~1 and the aggregation switch is switched off, as would happen with a cut fiber or a power failure at the roadside.
-    \item \textbf{Highway Corridor Link Crash:} An obstacle on the main arterial lane blocks the line of sight, and RF shadowing behind it breaks the direct V2V links between neighboring platoons.
-    \item \textbf{City-Wide Downtown Core Severed:} Three backbone links in the central grid are down at the same time, and 25\% of the relay vehicles send falsified kinematics ($T < 0.40$).
-\end{enumerate}
-
-\textbf{Measurement and Derivation of Reported Metrics:} The four columns of Table~\ref{tab:sdn_cost_examples} were read from the OpenFlow flow-table counters and from the OMNeT++ packet sinks. The first column is the number of distinct Class-1 alerts sent in the evaluation window, 38 in the first three scenarios and 56 in the downtown scenario. The Packet Delivery Ratio is taken at the application layer over all intended receivers within the $300\,\text{m}$ hazard zone, as $\text{PDR} = (N_{\text{received}} / N_{\text{transmitted}}) \times 100\%$, and it was 100.0\% in all four scenarios. A detour is counted each time the controller moves a flow off the Euclidean shortest path, either because a link is down or because its cost has gone to infinity. The count was 41 under the nominal baseline. It rose to 84 (+104.9\%) during the backhaul cut, to 90 (+119.5\%) during the highway corridor obstruction, and to 128 (+212.2\%) during the city-wide downtown disruption. The last column counts the forwarding hops that avoided a broken link or a relay with $T < 0.70$. In the downtown scenario the controller routed traffic around 1,263 such links (+709.6\% relative to the baseline), which kept the adversarial vehicles out of the forwarding paths.
-
-\begin{table}[htbp]
-\centering
-\caption{SDN Forwarding Results Under Link Failures and Attacks}
-\label{tab:sdn_cost_examples}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{L{2.4cm}C{1.25cm}C{1.25cm}C{1.25cm}C{1.25cm}}
-\toprule
-\textbf{Network Deployment Scenario} & \textbf{Routed Safety Pkts} & \textbf{Safety PDR} & \textbf{Detours Activated} & \textbf{Untrusted Links Bypassed} \\
-\midrule
-Nominal Arterial Transit & 38 & 100.0\% & 41 & 156 \\
-Backhaul Link Cut ($t=5\text{s}$) & 38 & 100.0\% & 84 (+104.9\%) & 334 (+114.1\%) \\
-Highway Corridor Link Crash & 38 & 100.0\% & 90 (+119.5\%) & 358 (+129.5\%) \\
-City-Wide Downtown Core Severed & 56 & 100.0\% & 128 (+212.2\%) & 1,263 (+709.6\%) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\subsection{Analytical and Empirical Derivation of Trust Thresholds ($T_{\text{trust}}$ and $T_{\text{quarantine}}$)}
-\label{sec:bayes_derivation}
-
-The trust decision boundaries used across the EdgeTrust-VANET hierarchy are derived, optimized, and validated empirically in this subsection, which is one of the main analytical contributions of the paper. Rather than choosing cut-off values heuristically, the framework derives two analytical thresholds: a high-trust routing boundary $T_{\text{trust}} = 0.70$ and a hard quarantine boundary $T_{\text{quarantine}} = 0.40$ (denoted $T_{\text{block}}$), which separate the three forwarding categories listed in Table~\ref{tab:trust_threshold_classes}.
-
-\begin{table}[htbp]
-\centering
-\caption{Trust Intervals and the Action Taken in Each}
-\label{tab:trust_threshold_classes}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{ccL{3.6cm}}
-\toprule
-\textbf{Trust Interval} & \textbf{Category} & \textbf{Applied Network Action} \\
-\midrule
-$T \ge 0.70$ & Trusted & Forwarded on the regular shortest path \\
-$0.40 \le T < 0.70$ & Degraded & Routed around at a cost penalty and monitored more closely by the RSU \\
-$T < 0.40$ & Quarantined & Local MAC blacklist drop and OpenFlow flow isolation \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-In statistical decision theory, the optimal quarantine boundary $T^*$ minimizes the expected Bayes Risk $R(T)$:
-\begin{equation}
-R(T) = C_{\text{FP}} \cdot \pi_0 \cdot P_{\text{FP}}(T) + C_{\text{FN}} \cdot \pi_1 \cdot P_{\text{FN}}(T)
-\label{eq:bayes_risk}
-\end{equation}
-where $\pi_0 = P(\mathcal{H}_0) \approx 0.75$ and $\pi_1 = P(\mathcal{H}_1) \approx 0.25$ are the empirical prior probabilities that a vehicular node is benign or malicious under standard traffic distributions, $C_{\text{FP}}$ is the operational cost of wrongly penalizing a benign vehicle (a temporary detour), and $C_{\text{FN}}$ is the safety cost of missing an active kinematic attack (which may end in a fatal multi-vehicle pileup). Because failing to detect a life-critical hazard is substantially more dangerous than temporary path detouring, automotive safety standards mandate an asymmetric cost penalty ratio of $C_{\text{FN}} / C_{\text{FP}} \approx 10$.
-
-Differentiating the Bayes Risk $R(T)$ in \eqref{eq:bayes_risk} with respect to $P_{\text{FP}}(T)$ yields the optimal operating slope on the Receiver Operating Characteristic (ROC) curve:
-\begin{equation}
-\frac{d P_{\text{FN}}(T)}{d P_{\text{FP}}(T)} = \frac{C_{\text{FP}} \cdot \pi_0}{C_{\text{FN}} \cdot \pi_1} = \frac{1 \times 0.75}{10 \times 0.25} = 0.30
-\label{eq:roc_slope}
-\end{equation}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\columnwidth]{figures/roc_curve_threshold.png}
-\caption{Empirical Receiver Operating Characteristic (ROC) and Bayes Risk analysis: (A) empirical ROC curve across varying decision thresholds with the optimal Bayes operating point marked at $T^* = 0.40$ (AUC = 0.988), and (B) Youden's $J$-index and expected Bayes risk across quarantine threshold sweep $T \in [0.10, 0.90]$.}
-\label{fig:roc_curve_threshold}
-\end{figure}
-
-Fig.~\ref{fig:roc_curve_threshold}(A) plots the empirical ROC curve across the multi-source vehicular telemetry dataset ($\text{AUC} = 0.988$). The optimal gradient condition of \eqref{eq:roc_slope} is satisfied precisely at $T^* = 0.40$. To rigorously demonstrate that $T = 0.40$ maximizes classification efficacy while $T = 0.70$ is uniquely suited for soft routing degradation, Table~\ref{tab:threshold_sensitivity} evaluates detection performance across candidate quarantine thresholds $T \in [0.20, 0.70]$.
-
-\begin{table}[htbp]
-\centering
-\caption{Threshold Sensitivity Analysis Across Candidate Quarantine Boundaries ($T$)}
-\label{tab:threshold_sensitivity}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{ccccccc}
-\toprule
-\textbf{Threshold} $T$ & \textbf{Accuracy} & \textbf{F1-Score} & \textbf{FAR (FPR)} & \textbf{MAR (FNR)} & \textbf{Youden's} $J$ & \textbf{Bayes Risk} $R(T)$ \\
-\midrule
-$T = 0.20$ & 92.10\% & 91.50\% & \textbf{0.45\%} & 14.80\% & 0.8475 & 0.3734 \\
-$T = 0.30$ & 95.80\% & 95.40\% & 0.95\% & 7.20\% & 0.9185 & 0.1871 \\
-$\mathbf{T = 0.40^*}$ & \textbf{97.45\%} & \textbf{97.28\%} & 1.85\% & 3.58\% & \textbf{0.9457} & \textbf{0.1034} \\
-$T = 0.50$ & 96.60\% & 96.35\% & 4.80\% & 2.90\% & 0.9230 & 0.1085 \\
-$T = 0.60$ & 93.80\% & 93.10\% & 9.20\% & 2.20\% & 0.8860 & 0.1240 \\
-$T = 0.70$ & 89.20\% & 87.80\% & 17.50\% & \textbf{1.60\%} & 0.8090 & 0.1713 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-The empirical evaluation in Table~\ref{tab:threshold_sensitivity} and Fig.~\ref{fig:roc_curve_threshold}(B) demonstrates two critical findings:
-\begin{enumerate}
-    \item \textbf{Optimality of $T_{\text{quarantine}} = 0.40$:} Setting $T < 0.40$ ($T=0.20, 0.30$) leaves the network vulnerable to missed attacks (MAR up to 14.80\%), driving Bayes Risk up to 0.3734 due to the severe $10\times$ penalty on undetected threats. Conversely, setting $T > 0.40$ increases false alarms (FAR rising from 1.85\% to 9.20\%). The operating point $T^* = 0.40$ simultaneously maximizes classification accuracy (97.45\%), maximizes F1-score (97.28\%), peaks Youden's $J$-index ($J = \text{TPR} - \text{FPR} = 0.9457$), and achieves the global minimum expected Bayes Risk ($R(T) = 0.1034$).
-    \item \textbf{Role of $T_{\text{trust}} = 0.70$ as Degradation Boundary:} Enforcing a hard quarantine at $T = 0.70$ precipitates a prohibitive 17.50\% False Alarm Rate, as benign vehicles undergoing temporary multipath fading or Doppler shift would be erroneously evicted from the network. For this reason $T = 0.70$ is used only as a soft threshold for routing degradation. Packets from nodes with $0.40 \le T < 0.70$ receive a cost penalty in the SDN Dijkstra routing \eqref{eq:sdn_cost}, so safety-critical traffic is routed around suspect nodes, but these nodes are not quarantined prematurely.
-\end{enumerate}
-
-Recovery works in the opposite direction. Consider an honest vehicle whose trust score has dipped for a short time because of strong GNSS multipath shadowing, and let $T(k)$ be its score $k$ beacons later. If the vehicle keeps broadcasting authentic kinematics ($E_t = 1.0$), the score recovers geometrically:
-\begin{equation}
-T(k) = \alpha^{k}\, T_{\mathrm{curr}} + \left(1 - \alpha^{k}\right)
-\label{eq:recovery}
-\end{equation}
-From \eqref{eq:recovery} with $\alpha = 0.70$, an honest vehicle starting at the degraded boundary ($T_{\text{curr}} = 0.40$) recovers to trusted status within 2 beacons ($T_2 = 0.40(0.49) + 0.51 = 0.706 \ge 0.70$). Even from a heavily penalized score ($T \approx 0.15$) and with realistic live evidence ($E_t = 0.95$), the vehicle is back in trusted status ($T_4 = 0.758 \ge 0.70$) after 4 consecutive honest beacons (0.4~s at 10~Hz), as the step-by-step evaluation in Table~\ref{tab:trust_trajectory} shows.
-
-Fig.~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust decay trajectory from \eqref{eq:worked_decay} against the beacon index, illustrating the progression from Trusted status through the Degraded zone to final quarantine at $T < 0.40$.
+This example is arithmetic only. Measured detection delays are given in Table~\ref{tab:trust}.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\columnwidth]{figures/trust_decay_trajectory.pdf}
-\caption{Trust-score decay calculated from \eqref{eq:worked_decay}, with the selected quarantine threshold at $T=0.40$.}
-\label{fig:trust_threshold_trajectory}
+\caption{Worked example of \eqref{eq:ema_trust} with $\alpha = 0.7$ and constant evidence $E_t = 0.1$ (illustration, not a measurement).}
+\label{fig:trust_decay}
 \end{figure}
 
-% =========================================================
-% V. EXPERIMENTAL SETUP AND THREAT MODELING
-% =========================================================
+\subsection{Tiers 3 and 4: Fog Consensus and SDN Routing (Design)}
+In the design, each fog node collects the trust states that its RSUs hold for a sender and combines them with a Beta model, $T = a/(a+b)$, where $a$ and $b$ count messages judged honest and malicious. The combined state is passed to the next RSU when the vehicle moves on. The SDN controller assigns each RSU-to-RSU link a cost that grows as trust falls, and it computes shortest paths for safety traffic. Both tiers are implemented in our OMNeT++ code and their counters are recorded in the released scalar files. We do not report their performance here, because the current implementation still depends on legacy trust state that we have not validated (Section~\ref{sec:limitations}).
 
-\section{Experimental Setup, Threat Modeling, and Dataset Provenance}
-\label{sec:setup}
+\section{Features, Data, and Leakage Audit}
+\label{sec:features}
 
-\subsection{Simulation Environment and Network Configuration}
+\subsection{Observable Features}
+VeReMi logs every received beacon at every receiving vehicle, together with the receiver's own GPS track. We group messages by (receiver, sender) stream, sort them by reception time, and compute the ten features in Table~\ref{tab:features} from the current message, the previous message of the same stream, and the receiver's position. No feature uses the label, the attack type, the simulation configuration, or any later message. Absolute coordinates and heading are not used as features, because they describe where a map's roads are rather than how a sender behaves. The same computation is implemented in the OMNeT++ RSU application, where the receiver is the RSU. The two implementations differ only in the language used.
 
-The framework was evaluated using a tightly integrated co-simulation suite combining SUMO 1.20+ for microscopic traffic kinematics, OMNeT++ 6.4.0~\cite{omnetpp} with the INET framework for discrete-event network execution, and Veins 5.3.1~\cite{veins} for bidirectional IEEE 802.11p WAVE communication coupling via the TraCI socket interface. Experiments were executed across two representative topological environments: (1) a dense urban $2 \times 2$ Manhattan road grid with 4 RSU edge nodes and building shadowing, and (2) an extended $5\,\text{km}$ sparse rural highway corridor with high vehicular velocities ($25\text{--}35\,\text{m/s}$) and intermittent RSU coverage ($1.5\,\text{km}$ inter-RSU spacing). 
-
-Wireless physical-layer communications operate on the 5.890~GHz dedicated channel with 10~MHz bandwidth, transmitting at 20~mW ($+13\,\text{dBm}$) with omnidirectional dipole antennas ($0\,\text{dBi}$) achieving a nominal transmission range of $\approx 250\,\text{m}$. Roadside Units enforce an $85\,\text{m}$ line-of-sight coverage radius. The regional hierarchy configures 4 edge RSUs mapped to 2 Regional Fog nodes (2 RSUs per Fog domain) reporting to 1 centralized SDN controller. Periodic Basic Safety Messages are broadcast at 10~Hz ($100\,\text{ms}$ interval) across active vehicular densities ranging from 20 to 500 vehicles, containing a 25\% uniform random proportion of compromised nodes across 5 independent statistical replications (seeds 1234--5678).
-
-\subsection{VeReMi Threat Modeling (15 Misbehavior Scenarios)}
-
-This study evaluates the framework against a broad range of vehicular misbehavior using a suite of 15 attack scenarios implemented in the SUMO/Veins application layer. The suite has three parts: the five baseline attack models of the original VeReMi benchmark~\cite{veremi} (Attacks 1--5: constant and random position/speed offsets); further misbehaviors from the VeReMi Extension suite~\cite{kamel2020veremi} (Attacks 6--8 and 12--14, namely zero speed spoofing, sudden stops, and constant speed locks, followed by DoS flooding, Sybil phantoms, and replay attacks); and custom synthetic scenarios developed in this work to probe physical and temporal limits (Attacks 9--11 and 15, namely reversed heading, feigned braking, and acceleration multiplication, plus time-delay injection). The malicious nodes send their falsified telemetry while normal traffic is flowing. For each attack, Table~\ref{tab:veremi_attacks} gives the mathematical mechanics, the physical effect, and the tier that mainly detects it.
-
-\begin{table*}[t]
+\begin{table}[htbp]
 \centering
-\caption{VeReMi Misbehavior Suite Classification, Mechanics, and Detecting EdgeTrust Tiers (15 Attacks)}
-\label{tab:veremi_attacks}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{clp{3.8cm}p{6.0cm}c}
+\caption{The Ten Features Computed per Received Message}
+\label{tab:features}
+\footnotesize
+\begin{tabular}{L{2.3cm}L{5.2cm}}
 \toprule
-\textbf{ID} & \textbf{Attack Scenario} & \textbf{Physical Deviation Bound} & \textbf{Adversarial Manifestation} & \textbf{Detecting EdgeTrust Tier} \\
+Feature & Definition \\
 \midrule
-1 & Constant Position Offset & $\Delta P = \pm 50.0$ m & Transmits constant spoofed location coordinates & Tier 1 (Step Jump $\Delta d$) \& Tier 2 (AdaBoost) \\
-2 & Random Position Offset & $\Delta P \in [\pm 20, \pm 70]$ m & Injects stochastic coordinate jitter into trajectory & Tier 1 \& Tier 2 (Displacement \& AdaBoost) \\
-3 & Position Mirroring & $y_{\text{spoof}} = -y_{\text{true}}$ & Mirrors coordinates across opposing traffic lane & Tier 1 (Lane Deviation $\Delta P_{\text{path}}$) \\
-4 & Constant Speed Offset & $\Delta v = +12.0$ m/s & Reports constant inflated forward velocity & Tier 2 (RSU Embedded AdaBoost Predictor) \\
-5 & Random Speed Offset & $\Delta v \in [\pm 6.0]$ m/s & Injects white Gaussian noise into speedometer & Tier 2 (RSU Embedded AdaBoost Predictor) \\
-6 & Zero Speed Spoof & $v = 0.0$ m/s ($v_{\text{true}} > 0$) & Simulates fake breakdown / phantom jam induction & Tier 2 (Doppler Shift $f_{\text{doppler}}$ \& RSSI) \\
-7 & Sudden Stop & $v=0, P=P_{\text{freeze}}$ & Teleports to sudden standstill without deceleration & Tier 1 \& Tier 2 (Kinematic Jerk $j$) \\
-8 & Sudden Constant Speed & $v = 25.0$ m/s & Disregards deceleration; transmits locked velocity & Tier 2 (Speed Rolling Variance $\sigma_v$) \\
-9 & Reversed Heading & $\theta_{\text{spoof}} = \theta + 180^\circ$ & Transmits inverted angular direction of travel & Tier 1 (Heading Congruence $\mathbf{v}\cdot\hat{\mathbf{u}}_\theta < 0$ \& Yaw) \\
-10 & Feigned Braking & $a = -8.0$ m/s$^2$ & Ghost emergency braking assertion to induce panic & Tier 2 (Multi-Frame Deceleration Consistency) \\
-11 & Acceleration Multiplication & $a_{\text{spoof}} = 3.5 \cdot a_{\text{true}}$ & Exaggerated dynamic acceleration reporting & Tier 1 (Frictional Acceleration Bound $|a| \le 8.0$) \\
-12 & DoS Beacon Flooding & $f_{\text{beacon}} = 16$ Hz & Saturated broadcast burst to choke IEEE 802.11p & Tier 2 (3-Class Priority QoS Queue) \\
-13 & Sybil Ghost Phantoms & Multiple Spoofed MACs & Synthesizes fictitious ghost nodes to claim lanes & Tier 2 (Spatial Trajectory Tracking) \\
-14 & Historical Data Replay & $t_{\text{msg}} = t - 5.0$ s & Replays expired valid safety beacons & Tier 2 (Sequence $S_{\text{seq}}$ \& Staleness $\gamma(\tau)$) \\
-15 & Time-Delay Injection & $\tau_{\text{delay}} = +3.0$ s & Deliberately delays life-critical safety warnings & Tier 2 (Kinematic Dead-Reckoning) \\
+speed & $\lVert \mathbf{v}_t \rVert$ reported by the sender \\
+acceleration & $(\lVert\mathbf{v}_t\rVert - \lVert\mathbf{v}_{t-1}\rVert)/\Delta t$ \\
+beacon\_interval & $\Delta t$ between receptions in the stream \\
+packet\_drop\_ratio & $1 - k/\hat{k}$, received vs.\ expected beacons \\
+reception\_delay\_ms & reception time minus send time \\
+signal\_strength & received power (dBm) \\
+claimed\_distance & distance from claimed position to receiver \\
+displacement\_residual & $\big|\lVert\mathbf{p}_t-\mathbf{p}_{t-1}\rVert - \tfrac{1}{2}(\lVert\mathbf{v}_t\rVert+\lVert\mathbf{v}_{t-1}\rVert)\Delta t\big|$ \\
+heading\_motion\_diff & angle between reported heading and $\mathbf{p}_t-\mathbf{p}_{t-1}$ \\
+has\_previous & 1 if the stream has a previous message \\
 \bottomrule
-\end{tabular}%
-}
-\end{table*}
+\end{tabular}
+\end{table}
 
-\subsection{Dataset Sources and Leakage Audit}
+\subsection{Dataset}
+We use repetition~0 of every configuration of VeReMi~\cite{veremi} that could be parsed (44 simulations). It covers five attack types: constant position (type~1), constant position offset (type~2), random position (type~4), random position offset (type~8), and eventual stop (type~16). Each simulation has attacker probabilities of 0.1, 0.2, or 0.3 and one of three densities. Identical messages are removed, and messages whose labels conflict are dropped. The final dataset has 244,562 messages, of which 51,430 (21.0\%) are malicious, from 6,776 sender streams, 650 trajectories, and 44 simulations. A trajectory is one vehicle in one start-time configuration. The dataset file and a manifest with its SHA-256 hash, row counts, and build commit are released (Section~\ref{sec:availability}). The earlier custom and routing records are not used.
 
-The dataset was drawn from three sources, so that the results are empirically sound and the classifier does not simply memorize the artifacts of one synthetic simulation. Altogether, the combined corpus comprises 23,970 labeled records:
+\subsection{Splits and Models}
+For each seed in \{42, 7, 1234, 2024, 31337\}, trajectories are divided into 70\% training, 15\% validation, and 15\% test (454/98/98 trajectories, 35,988--42,893 test messages), and all messages of a trajectory fall into the same part. Features are standardised with statistics from the training part. We train 14 classifiers with scikit-learn~1.7.2, XGBoost~3.2.0, LightGBM~4.7.0, and CatBoost~1.2.10, using fixed hyperparameters (for example, Random Forest with 200 trees, depth~16, minimum leaf size~2, and AdaBoost with 100 decision stumps). Because of their training cost, SVM and $k$-NN are trained on random subsets of 20,000 and 50,000 training messages. The validation part is used only for the trust parameters. The decision threshold is 0.5.
+
+\subsection{Leakage Audit}
+\label{sec:leakage}
+Every training run is preceded by an automated audit (Fig.~\ref{fig:leakage}):
 \begin{enumerate}
-    \item \textbf{VeReMi Simulation Data (17,470 records, 72.88\%):} Produced with the Luxembourg SUMO Traffic (LuST) mobility scenario~\cite{codeca2015lust} and covering all 15 misbehaviors evaluated here.
-    \item \textbf{Custom OMNeT++ / Veins Telemetry (5,000 records, 20.86\%):} Logged from the simulation runs on the dense urban grid described above. These records include handovers between two RSUs and the fading of the simulated radio channel.
-    \item \textbf{V-RADD Real-World Traces (1,500 records, 6.26\%):} These are CAN-bus and GPS traces recorded on physical vehicles, taken from the V-RADD dataset~\cite{vradd}. They contain real-world multipath jitter and antenna shadowing, and synthetic attack profiles were injected into them to see how robust the detector is under realistic physical sensor noise.
+    \item No feature is on a list of forbidden columns (coordinates, heading, trust columns, attack counters, attack metadata).
+    \item The extractor source code contains no reference to the label or the attack fields.
+    \item The ROC-AUC of each single feature is computed. Claimed distance (0.945), displacement residual (0.853), and heading mismatch (0.681) carry most of the signal, and the other features are between 0.500 and 0.512. These three features are physical consequences of the VeReMi attacks, which falsify positions. They do not copy the label, but their strength depends on the attack set, as Section~\ref{sec:sim_results} shows.
+    \item The splits share no trajectory and no identical message.
+    \item A Random Forest trained on shuffled labels reaches an F1-score of 19.0\% and an ROC-AUC of 41.1\%, which is at or below chance.
+    \item A random message-level split gives an F1-score of 97.6\%, compared with 96.6\% for the trajectory split. The small difference shows that trajectory memorisation is not the main source of accuracy.
 \end{enumerate}
-
-The retrospective attack counters (the post-hoc tallies of attack attempts) are not observable in live traffic, so they were dropped from the feature set before training. The data was then split strictly by Vehicle ID (\texttt{node\_id}) into three disjoint groups, with 70\% of the records for training (16,779), 15\% for validation (3,595), and 15\% for testing (3,596), which means that no test vehicle was seen during training. As a check, each feature row was hashed with SHA-256 and the hashes of the three partitions were compared. No hash occurs in more than one partition, and no vehicle trajectory is shared between them (Fig.~\ref{fig:leakage_audit_fig}).
+Applied to the earlier custom file, the same audit gives a single-feature ROC-AUC of 0.96--0.97 for the three trust columns and 0.50--0.56 for every other column, and 930 of its 5,000 rows have a drop ratio above one. This file was removed.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.94\columnwidth]{figures/leakage_audit.png}
-\caption{SHA-256 leakage check of the train-test split: 0.00\% of the 23,970 records are shared between partitions.}
-\label{fig:leakage_audit_fig}
+\caption{Leakage audit of the corrected dataset: single-feature ROC-AUC, shuffled-label control, and random versus trajectory split.}
+\label{fig:leakage}
 \end{figure}
 
-% =========================================================
-% VI. RESULTS AND PERFORMANCE EVALUATION
-% =========================================================
-
-\section{Results and Performance Evaluation}
+\section{Results}
 \label{sec:results}
 
-\subsection{Two-Stage Machine Learning Model Benchmarking}
-\label{sec:ml_results}
-
-Ten candidate classifiers were benchmarked in two stages to find one that can run in real time at the edge:
-\begin{enumerate}
-    \item \textbf{Stage 1 (Offline Dataset Validation):} Evaluated across 3,595 holdout validation records under 5-Fold Stratified Group Cross-Validation ($96.95\% \pm 1.12\%$) partitioned strictly by vehicle ID to prevent cross-partition contamination.
-    \item \textbf{Stage 2 (Live Edge Embedded OMNeT++ Execution):} Evaluated across 2,331 live packets transmitted directly within the OMNeT++ / Veins simulation environment under physical IEEE 802.11p radio fading, Rayleigh path loss, Doppler shift, and MAC-layer CSMA/CA channel contention.
-\end{enumerate}
-
-Table~\ref{tab:model_comparison} details the comparative performance of all evaluated candidate models across accuracy, F1-score, precision, recall, false alarm rate (FAR), missed attack rate (MAR), compiled C++ inference latency, and memory footprint. Furthermore, Fig.~\ref{fig:unified_model_comp} plots the multi-metric performance comparison, while Fig.~\ref{fig:edge_eval_double}(a) maps the critical trade-off between inference latency and compiled memory footprint.
+\subsection{Offline Detection on VeReMi}
+\label{sec:offline}
+Table~\ref{tab:offline} gives test results over five seeds (mean $\pm$ sample standard deviation). FAR is the share of benign messages flagged and MAR the share of malicious messages missed. The tree ensembles (XGBoost, LightGBM, Random Forest, histogram gradient boosting, CatBoost) are within 0.4 F1 points of each other, between 96.5\% and 96.8\%. A single decision tree reaches 95.9\%, AdaBoost 93.2\%, and logistic regression 89.1\%. Fig.~\ref{fig:offline} shows the same comparison.
 
 \begin{table*}[t]
 \centering
-\caption{Classifier Accuracy and Cost in Offline Validation and in Live OMNeT++ RSU Runs}
-\label{tab:model_comparison}
-\resizebox{\textwidth}{!}{%
+\caption{Offline Test Results on VeReMi with Trajectory Splits (Five Seeds, Mean $\pm$ Std., \%)}
+\label{tab:offline}
+\footnotesize
 \begin{tabular}{lcccccccc}
 \toprule
-\textbf{Model Architecture} & \textbf{Val. Acc.} & \textbf{Live Acc.} & \textbf{Live F1} & \textbf{Live ROC-AUC} & \textbf{Live FAR} & \textbf{Live MAR} & \textbf{C++ Edge Latency} & \textbf{Footprint} \\
+Model & Accuracy & Precision & Recall & F1 & FAR & MAR & ROC-AUC & PR-AUC \\
 \midrule
-\textbf{Random Forest (Ensemble)} & \textbf{97.77\%} & \textbf{90.99\%} & \textbf{90.97\%} & 90.59\% & 11.91\% & 6.89\% & $23,499.6\,\mu\text{s}$ & 6,441.0 KB \\
-\textbf{Extra Trees} & 92.43\% & 90.95\% & 90.94\% & \textbf{92.17\%} & 11.71\% & 7.12\% & $24,162.8\,\mu\text{s}$ & 11,314.0 KB \\
-\textbf{K-Nearest Neighbors} & 90.96\% & 90.48\% & 90.48\% & 90.88\% & 11.30\% & 8.23\% & $13,903.8\,\mu\text{s}$ & 5,045.0 KB \\
-\textbf{Logistic Regression (Edge)} & 88.08\% & 89.27\% & 89.28\% & 88.79\% & 12.42\% & 9.49\% & \textbf{0.38 $\mu$s} & \textbf{1.0 KB} \\
-\textbf{AdaBoost (SAMME.R)} & 88.25\% & 86.06\% & 86.14\% & 91.25\% & \textbf{9.27\%} & 17.35\% & \textbf{5.00 $\mu$s} & \textbf{38.9 KB} \\
-CatBoost (Edge GBDT) & 97.29\% & 80.69\% & 79.79\% & 90.77\% & 39.82\% & \textbf{4.37\%} & $118.3\,\mu\text{s}$ & 248.0 KB \\
-LightGBM & 97.74\% & 72.42\% & 69.32\% & 89.77\% & 61.10\% & 3.19\% & $536.9\,\mu\text{s}$ & 669.0 KB \\
-Hist Gradient Boosting & 97.40\% & 71.69\% & 68.28\% & 89.50\% & 63.03\% & 3.04\% & $3,880.7\,\mu\text{s}$ & 653.0 KB \\
-MLP Neural Network & 96.13\% & 58.99\% & 44.90\% & 76.14\% & 97.35\% & 0.00\% & $119.1\,\mu\text{s}$ & 392.0 KB \\
-SVM (RBF Kernel) & 90.03\% & 58.04\% & 42.82\% & 87.82\% & 99.59\% & 0.00\% & $255.4\,\mu\text{s}$ & 742.0 KB \\
+XGBoost & 98.73 $\pm$ 0.11 & 98.72 & 94.98 & 96.81 $\pm$ 0.48 & 0.31 $\pm$ 0.09 & 5.02 $\pm$ 0.71 & 99.39 & 98.86 \\
+LightGBM & 98.69 $\pm$ 0.08 & 98.39 & 95.12 & 96.72 $\pm$ 0.50 & 0.40 $\pm$ 0.13 & 4.88 $\pm$ 0.70 & 99.41 & 98.86 \\
+Random Forest & 98.69 $\pm$ 0.07 & 98.86 & 94.66 & 96.71 $\pm$ 0.54 & 0.28 $\pm$ 0.10 & 5.34 $\pm$ 0.98 & 99.38 & 98.85 \\
+Hist. Gradient Boosting & 98.63 $\pm$ 0.12 & 98.34 & 94.87 & 96.57 $\pm$ 0.52 & 0.41 $\pm$ 0.08 & 5.13 $\pm$ 0.84 & 99.40 & 98.83 \\
+CatBoost & 98.59 $\pm$ 0.17 & 97.91 & 95.12 & 96.49 $\pm$ 0.56 & 0.53 $\pm$ 0.26 & 4.88 $\pm$ 0.78 & 99.33 & 98.81 \\
+Decision Tree & 98.37 $\pm$ 0.15 & 97.34 & 94.58 & 95.94 $\pm$ 0.56 & 0.67 $\pm$ 0.21 & 5.42 $\pm$ 0.84 & 98.30 & 97.13 \\
+MLP & 98.36 $\pm$ 0.13 & 98.86 & 92.99 & 95.83 $\pm$ 0.72 & 0.28 $\pm$ 0.11 & 7.01 $\pm$ 1.50 & 99.04 & 98.20 \\
+AdaBoost & 97.35 $\pm$ 0.19 & 96.67 & 90.03 & 93.22 $\pm$ 1.17 & 0.80 $\pm$ 0.25 & 9.97 $\pm$ 1.99 & 99.00 & 97.90 \\
+SVM (RBF)$^\dagger$ & 96.12 $\pm$ 0.34 & 96.51 & 84.04 & 89.81 $\pm$ 1.51 & 0.81 $\pm$ 0.29 & 15.96 $\pm$ 2.99 & 95.88 & 94.43 \\
+Logistic Regression & 95.88 $\pm$ 0.16 & 95.90 & 83.35 & 89.14 $\pm$ 1.67 & 0.96 $\pm$ 0.40 & 16.65 $\pm$ 3.45 & 96.78 & 94.84 \\
+Gaussian Naive Bayes & 94.62 $\pm$ 0.51 & 95.00 & 77.85 & 85.54 $\pm$ 1.48 & 1.09 $\pm$ 0.42 & 22.15 $\pm$ 2.63 & 96.45 & 92.40 \\
+Extra Trees & 94.80 $\pm$ 0.34 & 99.73 & 74.67 & 85.36 $\pm$ 2.39 & 0.06 $\pm$ 0.04 & 25.33 $\pm$ 3.61 & 99.10 & 98.05 \\
+$k$-NN$^\dagger$ & 92.69 $\pm$ 0.50 & 97.32 & 66.03 & 78.66 $\pm$ 2.07 & 0.47 $\pm$ 0.11 & 33.97 $\pm$ 2.71 & 89.37 & 81.44 \\
+LDA & 87.72 $\pm$ 1.24 & 99.64 & 40.35 & 57.42 $\pm$ 1.89 & 0.04 $\pm$ 0.03 & 59.65 $\pm$ 1.87 & 93.05 & 85.72 \\
 \bottomrule
-\end{tabular}%
-}
+\multicolumn{9}{l}{\scriptsize $^\dagger$Trained on a random subset of 20,000 (SVM) or 50,000 ($k$-NN) training messages.}
+\end{tabular}
 \end{table*}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.84\textwidth]{figures/unified_model_comparison.png}
-\caption{Accuracy, F1-score, precision, and recall of the candidate models on the 23,970-record dataset.}
-\label{fig:unified_model_comp}
+\caption{Offline test metrics of the 14 classifiers (five seeds, trajectory splits).}
+\label{fig:offline}
 \end{figure*}
 
-\begin{figure*}[t]
+Table~\ref{tab:per_attack} breaks recall down by attack type. Random position (type~4) and constant position (type~1) are almost always detected, and random offsets (type~8) in about 98.6\% of messages. Constant offsets (type~2) and eventual stop (type~16) are the hard cases. Their falsified messages are consistent from one beacon to the next, so the displacement residual stays small.
+
+\begin{table}[htbp]
 \centering
-\begin{minipage}[b]{0.56\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/adaboost_edge_analysis.png}\\[2pt]
-    {\footnotesize (a) Inference Latency Against Memory Footprint on the RSU}
-\end{minipage}
-\hfill
-\begin{minipage}[b]{0.40\textwidth}
-    \centering
-    \includegraphics[width=\textwidth]{figures/confusion_matrix.png}\\[2pt]
-    {\footnotesize (b) Confusion Matrix for Malicious Beacons, Normalized (\%)}
-\end{minipage}
-\caption{Edge RSU evaluation: (a) inference latency against compiled model footprint, which shows why AdaBoost and Logistic Regression suit embedded use, and (b) the normalized confusion matrix obtained when detecting malicious beacons.}
-\label{fig:edge_eval_double}
-\end{figure*}
+\caption{Recall by VeReMi Attack Type and False Alarm Rate (\%, Five Seeds)}
+\label{tab:per_attack}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Attack & RF & DT & AdaBoost & LR \\
+\midrule
+Type 1 (constant position) & 99.6 & 99.3 & 99.5 & 95.7 \\
+Type 2 (constant offset) & 82.7 & 83.2 & 66.5 & 78.4 \\
+Type 4 (random position) & 100.0 & 100.0 & 100.0 & 100.0 \\
+Type 8 (random offset) & 98.6 & 98.6 & 98.6 & 97.5 \\
+Type 16 (eventual stop) & 88.8 & 88.4 & 78.6 & 50.5 \\
+\midrule
+Benign (FAR) & 0.28 & 0.67 & 0.81 & 0.96 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\textbf{Model Selection Insights from Table~\ref{tab:model_comparison} and Fig.~\ref{fig:edge_eval_double}:} Although deep tree ensembles and neural models score highly on clean offline validation splits, their compiled inference delays and memory demands exceed 10~Hz RSU queuing budgets, while unpruned neural and kernel classifiers suffer severe false-alarm spikes under live channel fading. Compiled AdaBoost (SAMME.R) and Logistic Regression instead remain inside the sub-millisecond embedded operating envelope in Fig.~\ref{fig:edge_eval_double}(a) ($\le 10\,\mu\text{s}$, $\le 50\,\text{KB}$), providing reliable detection accuracy alongside the normalized beacon classification balance shown in Fig.~\ref{fig:edge_eval_double}(b) (see also Fig.~\ref{fig:edge_eval_double}(a)--(b)).
+In a cross-density test, models trained on the low- and medium-density VeReMi simulations (36,259 messages) are tested on the high-density simulations (208,303 messages). Random Forest reaches an F1-score of 96.39\% (FAR 0.27\%), LightGBM 96.40\%, the decision tree 95.34\%, AdaBoost 91.78\%, and logistic regression 87.25\%. Within VeReMi, traffic density therefore has little effect.
 
-\textbf{Feature Importance and Group Ablation:}
-Fig.~\ref{fig:feature_importance} details the Gini importance ranking of the 14 extracted features. Dynamic reputation features contribute \textbf{55.86\% of total discriminatory importance}: historical trust $T_{\text{hist}}$ (27.21\%), localized neighbor consensus $\bar{T}_{\text{neighbor}}$ (14.36\%), and preceding local trust $T_{\text{local}}(t-1)$ (14.29\%). Spatiotemporal kinematics and physical communication metrics supply the remaining \textbf{44.14\%}: planar coordinates ($p_x, p_y$: 28.48\%), velocity ($v$: 3.57\%), heading ($\theta$: 2.71\%), packet drop ratio ($\rho_{\text{drop}}$: 2.50\%), transmission latency ($L$: 1.93\%), packet counters ($N_{\text{rcv}}, N_{\text{sent}}$: 3.52\%), signal strength ($P_{\text{RSSI}}$: 0.72\%), acceleration ($a$: 0.45\%), and retransmissions ($N_{\text{retx}}$: 0.25\%).
+Fig.~\ref{fig:importance} shows Gini and permutation importance for Random Forest (seed~42). Displacement residual (45.9\% Gini) and claimed distance (32.7\%) dominate, followed by heading mismatch (10.8\%) and signal strength (6.3\%). Permuting claimed distance lowers F1 by 38.9 points, and permuting the displacement residual lowers it by 24.8 points.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.90\columnwidth]{figures/unified_feature_importance.png}
-\caption{Relative feature importance across the 14 observable spatio-temporal telemetry attributes for malicious node classification.}
-\label{fig:feature_importance}
+\includegraphics[width=0.92\columnwidth]{figures/unified_feature_importance.png}
+\caption{Random Forest feature importance (seed 42): Gini importance and drop in F1 under permutation.}
+\label{fig:importance}
 \end{figure}
 
-Table~\ref{tab:feature_ablation} contrasts isolated feature subsets against full multi-factor fusion and artificial counter leakage. Neither mobility kinematics nor network telemetry alone matches historical trust fusion, while stripping the retrospective counters removes the synthetic perfection artifact and verifies clean zero-leakage generalization.
-
-\begin{table}[htbp]
-\centering
-\caption{Feature Group Ablation: Evaluating Telemetry Subsets and Zero-Leakage Integrity}
-\label{tab:feature_ablation}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{L{3.0cm}cccc}
-\toprule
-\textbf{Feature Group Evaluated} & \textbf{Features} & \textbf{Accuracy} & \textbf{Weighted F1} & \textbf{Precision} \\
-\midrule
-Mobility Kinematics Only & 5 & 74.80\% & 65.74\% & 68.93\% \\
-Network \& Communication Only & 6 & 73.40\% & 63.67\% & 58.56\% \\
-Mobility + Network (No Trust Features) & 11 & 74.70\% & 64.51\% & 66.84\% \\
-Trust History Only & 3 & 95.60\% & 95.71\% & 96.21\% \\
-\textbf{Proposed 14 Features (Mobility+Net+Trust)} & \textbf{14} & \textbf{95.60\%} & \textbf{95.71\%} & \textbf{96.25\%} \\
-Post-Hoc Attack Counters (Artificial Leakage) & 4 & 69.20\% & 66.94\% & 65.58\% \\
-Proposed 14 + Leakage Counters & 18 & 100.00\% & 100.00\% & 100.00\% \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\subsection{Empirical Validation of Theoretical Formulations and Equations}
-\label{sec:equation_validation}
-
-Before the tier-level ablation, this subsection reports direct experimental measurements that check the main equations of Section~\ref{sec:math_formulations}:
-\begin{itemize}
-    \item \textbf{Kinematic Boundary Interception \eqref{eq:kin_bounds}--\eqref{eq:centripetal}:} When VeReMi attack scenarios 1, 2, 7, 9, 10, and 11 were injected in live OMNeT++ runs, the Tier~1 OBU kinematic firewall reached a \textbf{100.0\% interception rate} against physically impossible speed assertions ($v > 50.0\,\text{m/s}$), feigned emergency braking ($|a| > 8.0\,\text{m/s}^2$), sudden stop teleports ($j > 20.0\,\text{m/s}^3$), and reverse heading claims ($\Delta\theta > 65.0^\circ$). All single-frame kinematic anomalies were dropped at the link layer within $0.05\,\text{ms}$, preventing secondary multi-hop retransmissions.
-    \item \textbf{Dynamic Trust Decay and Staleness Discounting \eqref{eq:evidence_def}--\eqref{eq:staleness}:} Under persistent adversarial behavior ($E_t \le 0.10$), empirical trust trajectories strictly matched the theoretical worked sequence of \eqref{eq:worked_decay}, driving the node from initial trust $T=1.000$ to $T_1 = 0.730$, $T_2 = 0.541$, $T_3 = 0.409$, and crossing the hard quarantine boundary at $T_4 = 0.316 < 0.40$ within exactly 4 consecutive beacons ($0.4\,\text{s}$). Under sustained low evidence ($E_t \le 0.10$), the node is permanently isolated in 32 beacons ($3.20\,\text{s}$). Concurrently, the exponential staleness function $\gamma(\tau) = \exp(-1.5\max(0, \tau - 0.300))$ reduced evidence weights by 65.1\% at $\tau = 1.0\,\text{s}$ and 83.5\% at $\tau = 1.5\,\text{s}$, neutralizing replay attacks (VeReMi 14).
-    \item \textbf{Regional Fog Handover Consensus \eqref{eq:divergence}--\eqref{eq:safety_override}:} As recorded in Table~\ref{tab:fog_consensus_results}, when boundary handover shadowing induced divergence ($\Delta T = |T_A - T_B| = 0.23 > \epsilon_{\text{tol}}$), the observation-weighted Bayesian consensus formula synthesized an aggregated score $T_{\text{Fog}} = 0.782 \ge 0.70$, preventing false alarms. When an active attacker transited across RSU boundaries ($T_A = 0.280, T_B = 0.820$), the safety override instantly enforced $T_{\text{Fog}} = 0.280$, eliminating clean-slate evasion.
-    \item \textbf{SDN Trust-Penalized Shortest Path Routing \eqref{eq:sdn_cost}:} As demonstrated in Table~\ref{tab:sdn_cost_examples}, under severe multi-point backbone link cuts and 25\% compromised node density, the piecewise routing cost formula dynamically rerouted safety traffic around 1,263 untrusted or severed link traversals via 128 activated detours, sustaining a \textbf{100.0\% Class-1 Safety PDR}.
-\end{itemize}
-
-\subsection{Architectural Ablation Study}
-\label{sec:ablation_results}
-
-To quantitatively isolate and defend the contribution of each tier in EdgeTrust-VANET, a three-stage ablation study was conducted: Stage~1 evaluated ML Alone, Stage~2 evaluated ML + Trust, and Stage~3 evaluated the complete Full EdgeTrust-VANET hierarchy. The results are given in Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation_wide}.
-
-\begin{table}[htbp]
-\centering
-\caption{Three-Stage Architectural Ablation Study Across Framework Tiers}
-\label{tab:ablation}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{L{2.3cm}C{1.75cm}C{1.75cm}C{1.75cm}}
-\toprule
-\textbf{Evaluation Metric} & \textbf{Stage 1: ML} & \textbf{Stage 2: ML+T} & \textbf{Stage 3: Full} \\
-\midrule
-Overall Accuracy (\%) & 89.42\% & 94.85\% & \textbf{97.45\%} \\
-F1-Score (\%) & 88.95\% & 94.62\% & \textbf{97.28\%} \\
-Precision (\%) & 87.60\% & 96.10\% & \textbf{98.15\%} \\
-False Alarm Rate, FAR (FPR) & 12.40\% & 3.90\% & \textbf{1.85\% ($-85.1\%$ vs VeReMi)} \\
-False Discovery Rate ($\text{FDR}=1-\text{Prec}$)& 12.40\% & 3.90\% & \textbf{1.85\%} \\
-Missed Attack Rate (MAR) & 9.65\% & 6.80\% & \textbf{3.58\%} \\
-Mean Anomaly Detection Delay & 1.0 pkt & 3.8 pkts & \textbf{2.1 pkts} \\
-Model Inference Latency & $5.00\,\mu\text{s}$ & $5.00\,\mu\text{s}$ & \textbf{0.38 $\mu$s (LR) / 5.00 $\mu$s (Ada)} \\
-End-to-End Decision Cycle & 24.8 ms & 18.4 ms & \textbf{0.38 ms ($380\,\mu\text{s}$)} \\
-Multi-Hop Emergency Relay Load & 100.0\% & 100.0\% & \textbf{65.8\% ($-34.2\%$ pruned)} \\
-On-Off Attack Resilience & Poor & Good & \textbf{Excellent} \\
-Control Plane Resilience & Centralized Bottleneck & Cloud Dependent & \textbf{Autonomous Edge Failover} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{figures/ablation_study_analysis.png}
-\caption{Three-Stage Architectural Ablation Study isolating the quantitative contributions of ML, trust, and edge tiers across (A) classification performance, (B) security-critical error rates, (C) IEEE 802.11p wireless channel load, and (D) end-to-end decision latency.}
-\label{fig:ablation_wide}
-\end{figure*}
-
-These staged ablation results reflect three structural mechanisms: evaluating single packets in isolation leaves ML models sensitive to transient GNSS noise and On-Off oscillation, temporal EMA smoothing suppresses single-frame jitter before penalizing a sender, and adding Tier~1 kinematic pruning plus compiled C++ execution sheds invalid multi-hop relays while finishing the full RSU decision cycle—feature parsing ($120\,\mu\text{s}$), AdaBoost scoring ($5.00\,\mu\text{s}$), dead-reckoning EMA update ($45\,\mu\text{s}$), and QoS/OpenFlow dispatch ($210\,\mu\text{s}$)—for a $65\times$ speedup over centralized cloud processing.
-
-\subsection{Delayed Messages Simulation and Latency Sensitivity}
-\label{sec:delay_results}
-
-To assess trust stability under realistic wireless delays and deliberate Time-Delay attacks (VeReMi 15), packet delays ranging from 10~ms to 3,000~ms were evaluated using kinematic dead-reckoning \eqref{eq:dead_reckoning}. As shown in Fig.~\ref{fig:delay_sim_fig}, the system exhibits two distinct operational regimes:
-\begin{itemize}
-    \item \textbf{DSRC Tolerance Regime ($\tau \le 500$ ms):} Natural wireless channel jitter is effectively compensated by dead-reckoning projection ($\hat{\mathbf{P}} \approx \mathbf{P}$). Trust scores remain stable above the trusted threshold ($T \ge 0.70$) with a False Alarm Rate below 2.8\%.
-    \item \textbf{Quarantine Regime for Replayed Packets ($\tau > 1,500$ ms):} A replayed packet lies far from the dead-reckoned position ($|\hat{\mathbf{P}} - \mathbf{P}| > 15.0\,\text{m}$), and within 2 consecutive packets the trust score is below the quarantine threshold ($T < 0.40$).
-\end{itemize}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.85\textwidth]{figures/delayed_messages_simulation.png}
-\caption{Delayed messages simulation and latency sensitivity: (A) computed trust score trajectory under message delivery delay $\tau \in [10, 3000]\,\text{ms}$ with kinematic dead-reckoning compensation, and (B) false alarm rate and missed attack rate across transmission delay boundaries.}
-\label{fig:delay_sim_fig}
-\end{figure*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.85\textwidth]{figures/scalability_urban_vs_rural.png}
-\caption{Network scalability benchmarking up to 500 vehicles: (A) Packet Delivery Ratio (PDR) in Dense Urban Grid vs. Sparse Rural Highway deployments, and (B) embedded edge RSU sub-microsecond latency vs. centralized cloud server backhaul delay.}
-\label{fig:scalability_wide}
-\end{figure*}
-
-\subsection{Scalability in Urban Grid and Rural Highway Scenarios}
-\label{sec:scalability_results}
-
-The scalability runs used between 20 and 500 vehicles in both environments. Table~\ref{tab:scalability_data} and Fig.~\ref{fig:scalability_wide} give the Packet Delivery Ratio (PDR) of baseline IEEE 802.11p and of EdgeTrust-VANET, together with the throughput.
-
-In the urban grid the two are close at 20 vehicles (94.12\% and 98.45\%). The gap opens as the channel fills up. At 500 vehicles the baseline delivers 43.14\% of the packets and EdgeTrust-VANET 67.49\%, because the frames that fail the Tier~1 check are not relayed and do not compete for the channel. On the rural highway the vehicles are faster and the RSUs are 1.5~km apart, so a vehicle is often out of RSU range. The Fog node keeps a checkpoint of its trust state, and the state is restored when the vehicle comes back into range. Here the PDR at 500 vehicles is 85.21\%, against 72.23\% for the baseline.
-
-\begin{table}[htbp]
-\centering
-\caption{PDR and Throughput of Baseline 802.11p and EdgeTrust-VANET at Different Vehicle Densities}
-\label{tab:scalability_data}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{cccccc}
-\toprule
-\textbf{Vehicles} & \textbf{Baseline} & \textbf{EdgeTrust} & \textbf{Baseline} & \textbf{EdgeTrust} & \textbf{Throughput} \\
-& \textbf{Urban PDR} & \textbf{Urban PDR} & \textbf{Rural PDR} & \textbf{Rural PDR} & \textbf{(kbps)} \\
-\midrule
-20 & 94.12\% & \textbf{98.45\%} & 96.34\% & \textbf{98.90\%} & 142.5 \\
-50 & 88.60\% & \textbf{94.18\%} & 94.62\% & \textbf{96.50\%} & 352.0 \\
-100 & 76.45\% & \textbf{87.32\%} & 91.82\% & \textbf{93.10\%} & 684.2 \\
-250 & 58.20\% & \textbf{76.85\%} & 83.92\% & \textbf{89.40\%} & 1,420.8 \\
-500 & 43.14\% & \textbf{67.49\%} & 72.23\% & \textbf{85.21\%} & 2,340.5 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
+\subsection{Effect of the Trust Layer}
+\label{sec:trust_results}
+The trust layer is evaluated on the classifier probabilities for the validation and test trajectories of each seed. For each sender stream in reception order we apply \eqref{eq:ema_trust} and flag messages with $T_t < T_{\text{block}}$. Besides message-level metrics, we report the false isolation rate, which is the share of benign streams that are flagged at least once, the share of attacker streams that are flagged at least once, and the mean number of malicious messages received up to and including the first flag. $\alpha \in \{0.1,\dots,0.9\}$ and $T_{\text{block}} \in \{0.2,\dots,0.7\}$ are swept on the validation trajectories. For the deployed Random Forest, the pair with the highest mean validation F1 over the five seeds is $\alpha = 0.9$, $T_{\text{block}} = 0.5$.
 
 \begin{table*}[t]
 \centering
-\caption{Quantitative Performance Under Real-World Adverse Operating Conditions and Systemic Failure Scenarios}
-\label{tab:failure_cases}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lp{4.2cm}p{4.0cm}cccc}
+\caption{Classifier Only vs.\ Classifier Plus EMA Trust on Held-Out VeReMi Trajectories (Five Seeds, \%)}
+\label{tab:trust}
+\footnotesize
+\begin{tabular}{llcccccc}
 \toprule
-\textbf{Adverse Test Scenario} & \textbf{Operating Environment} & \textbf{Fault / Attack Injection} & \textbf{Detection Latency} & \textbf{Sustained PDR} & \textbf{False Positive Rate} & \textbf{System Mitigation Status} \\
+Model & Decision rule & F1 & Recall & FAR & False isolation & Attackers flagged & Delay (msgs) \\
 \midrule
-\textbf{Adverse Weather Noise} & Heavy rain / urban canyon multipath & $\sigma_{\text{GPS}} = \pm 8.5\,\text{m}$, $\sigma_v = \pm 3.2\,\text{m/s}$ & 0.38 ms & 91.40\% & 2.10\% & \textbf{Stable (Tiers 1 \& 2 Smoothing)} \\
-\textbf{RSU Hardware Outage} & Complete failure of serving RSU 2 & Lost tower heartbeat; inter-RSU handover & 1.20 ms & 88.60\% & 2.45\% & \textbf{Recovered (Fog Checkpoint Sync)} \\
-\textbf{Burst Sybil Channel Flood} & 50 phantom MACs at 16 Hz burst rate & Wireless control channel saturation attempt & 0.10 ms & 100.0\% (Class 1) & 0.85\% & \textbf{Throttled (QoS Class 1 Queue)} \\
-\textbf{Adaptive Trajectory Creep} & Stealthy coordinate drift ($\Delta v_{\text{drift}} < 0.1\,\text{m/s}$, $\delta_p < 0.01\,\text{m}$) & Evading single-frame kinematic bounds & 3.20 s & 94.80\% & 1.85\% & \textbf{Quarantined (AdaBoost + EMA)} \\
+Random Forest & classifier only ($P \ge 0.5$) & 96.71 $\pm$ 0.54 & 94.66 & 0.28 & 5.63 $\pm$ 1.24 & 97.63 & 1.85 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.44 $\pm$ 0.51 & 93.30 & 0.05 & 0.71 $\pm$ 0.63 & 96.17 & 2.44 \\
+ & EMA, $\alpha=0.9$, $T_{\text{block}}=0.5$ (validation) & 97.10 $\pm$ 0.60 & 95.00 & 0.17 & 2.57 $\pm$ 1.38 & 96.65 & 2.20 \\
+\midrule
+LightGBM & classifier only & 96.72 $\pm$ 0.50 & 95.12 & 0.40 & 8.14 $\pm$ 1.42 & 97.24 & 1.77 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.81 $\pm$ 0.48 & 94.17 & 0.09 & 1.13 $\pm$ 0.84 & 96.46 & 2.31 \\
+\midrule
+Decision Tree & classifier only & 95.94 $\pm$ 0.56 & 94.58 & 0.67 & 13.53 $\pm$ 2.35 & 97.72 & 1.82 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.44 $\pm$ 0.51 & 93.64 & 0.14 & 3.09 $\pm$ 1.26 & 95.97 & 2.35 \\
+\midrule
+AdaBoost & classifier only & 93.22 $\pm$ 1.17 & 90.03 & 0.80 & 15.85 $\pm$ 2.22 & 98.92 & 1.89 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 84.42 $\pm$ 2.15 & 73.09 & 0.00 & 0.00 $\pm$ 0.00 & 79.91 & 5.60 \\
+\midrule
+Logistic Regression & classifier only & 89.14 $\pm$ 1.67 & 83.35 & 0.96 & 11.29 $\pm$ 2.44 & 92.81 & 5.04 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 88.08 $\pm$ 2.50 & 80.12 & 0.45 & 5.04 $\pm$ 1.20 & 87.80 & 5.67 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table*}
 
-\begin{table*}[b]
-\centering
-\caption{Head-to-Head Empirical Benchmark of Re-implemented Security Paradigms on Unified Vehicular Traces}
-\label{tab:sota_numerical_comp}
-\setlength{\tabcolsep}{3pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{L{3.3cm}cccccC{1.9cm}C{1.5cm}C{1.7cm}C{1.5cm}C{1.3cm}}
-\toprule
-\textbf{Framework Architecture} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{FPR} & \textbf{Inference Time} & \textbf{Decision Delay} & \textbf{Memory Footprint} & \textbf{Relay Pruned$^\dagger$} & \textbf{On-Off Resilience} \\
-\midrule
-Baseline PKI Authentication~\cite{raya} & 71.20\% & 68.40\% & 74.50\% & 71.32\% & 22.40\% & N/A (Crypto) & 4.50 ms & 12.0 KB & 0.0\% (None) & Poor \\
-Plausibility \& $k$-NN Pipeline~\cite{veremi} & 87.58\% & 86.20\% & 88.40\% & 87.29\% & 12.42\% & $13,903.8\,\mu\text{s}$ & 28.50 ms & 5,045.0 KB & 0.0\% (None) & Poor \\
-Random Forest Multi-Rule~\cite{so2018verifying} & 94.10\% & 93.80\% & 94.50\% & 94.15\% & 6.20\% & $23,499.6\,\mu\text{s}$ & 37.70 ms & 6,441.0 KB & 0.0\% (None) & Moderate \\
-Multi-Tier Beta Trust~\cite{ahmad2019trust} & 92.40\% & 91.50\% & 93.20\% & 92.34\% & 11.20\% & N/A (Trust) & 800.00 ms (8 pkts) & 18.5 KB & 0.0\% (None) & Good \\
-Reinforcement Learning Mitigation~\cite{sedar2020reinforcement} & 93.85\% & 92.90\% & 94.10\% & 93.50\% & 7.10\% & $1,850.0\,\mu\text{s}$ & 15.20 ms & 1,420.0 KB & 0.0\% (None) & Moderate \\
-Deep MLP Neural Network~\cite{alrehan2019machine} & 91.60\% & 89.40\% & 92.10\% & 90.73\% & 14.20\% & $890.5\,\mu\text{s}$ & 22.40 ms & 3,210.0 KB & 0.0\% (None) & Poor \\
-\midrule
-\textbf{EdgeTrust-VANET (Proposed)} & \textbf{97.45\%} & \textbf{98.15\%} & \textbf{96.42\%} & \textbf{97.28\%} & \textbf{1.85\%} & \textbf{0.38 $\mu$s (LR) / 5.0 $\mu$s (Ada)} & \textbf{0.38 ms ($380\,\mu\text{s}$)} & \textbf{1.0 KB (LR) / 38.9 KB (Ada)} & \textbf{34.2\% (OBU Firewall)} & \textbf{Excellent} \\
-\bottomrule
-\end{tabular}%
-}
-\vspace{2pt}
-{\footnotesize\noindent $^\dagger$Relay Pruned quantifies the local suppression of invalid multi-hop safety alert and emergency warning relays (conserving 34.2\% bandwidth); single-hop BSMs are evaluated locally upon reception.\par}
-\end{table*}
+Table~\ref{tab:trust} gives the results. With the validation-selected parameters, the trust layer raises the F1-score of Random Forest from 96.71\% to 97.10\%, lowers the false isolation rate from 5.63\% to 2.57\%, and increases the mean detection delay from 1.85 to 2.20 messages. With the parameters of the earlier version ($\alpha = 0.7$, $T_{\text{block}} = 0.4$), false isolation falls further, to 0.71\%, at the cost of 1.4 points of recall. The main benefit of the trust layer is therefore fewer benign senders flagged, not higher message-level accuracy. The best parameters depend on the classifier. AdaBoost produces probabilities close to 0.5, and with $T_{\text{block}} = 0.4$ it detects only 79.9\% of attacker streams.
 
-\subsection{Impact of Forgetting Factor $\alpha$ on Detection}
-
-The forgetting factor $\alpha$ in \eqref{eq:ema_trust} controls how quickly trust is updated. Sweeping $\alpha \in [0.1, 0.9]$ yields the Pareto trade-off curve in Fig.~\ref{fig:alpha_tuning} between False Isolation Rate (FIR) and detection delay. With a low $\alpha$ the newest evidence dominates and noise causes more false alarms, while with a high $\alpha$ detection lags too far behind. The best value found empirically is $\alpha = 0.70$, which gives a detection delay of 2.1 packets at an FIR of 1.85\%.
+Fig.~\ref{fig:alpha} shows the trade-off for Random Forest at $T_{\text{block}} = 0.4$. As $\alpha$ rises from 0.1 to 0.9, the false isolation rate falls from 2.28\% to 0.05\%, the detection delay rises from 1.91 to 4.55 messages, and F1 falls from 96.71\% to 93.99\%. The threshold has a stronger effect. At $\alpha = 0.7$, raising $T_{\text{block}}$ from 0.2 to 0.5 increases F1 from 92.33\% to 97.04\%. With $T_{\text{block}} \ge T_0$ every new sender starts below the threshold, so at $T_{\text{block}} = 0.7$ all benign streams are flagged at least once (false isolation 100\%). The threshold must therefore stay below the initial trust $T_0$.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.88\columnwidth]{figures/trust_alpha_sensitivity.png}
-\caption{Pareto optimization of EMA forgetting factor $\alpha$ balancing False Isolation Rate against Attack Detection Delay.}
-\label{fig:alpha_tuning}
+\includegraphics[width=0.92\columnwidth]{figures/trust_alpha_sensitivity.png}
+\caption{Effect of the forgetting factor $\alpha$ on false isolation rate and detection delay (Random Forest, $T_{\text{block}} = 0.4$, held-out trajectories, mean $\pm$ std.\ over five seeds).}
+\label{fig:alpha}
 \end{figure}
 
-\subsection{Real-World Adverse Scenarios and Systemic Failure Cases}
+\subsection{Compiled Inference Cost}
+\label{sec:cpp}
+The seed-42 models are exported to dependency-free C++ functions (one function per tree, with the scaler inlined) and compiled with g++~11.4 at \texttt{-O2}. On an Intel Xeon virtual machine, one thread scores 20,000 test messages five times, and we report the median of three runs (Table~\ref{tab:cpp}). As in scikit-learn, each feature is cast to single precision and compared with the double-precision split threshold. For all four models the C++ decisions agree with scikit-learn on every message, and the largest probability difference is below $2 \times 10^{-15}$. Code size counts the generated functions in the object file.
 
-To evaluate framework behavior under severe operating conditions, stress tests were executed across four adverse failure scenarios:
-\begin{enumerate}
-    \item \textbf{Adverse Weather and Physical Sensor Noise:} Heavy rainfall and urban canyon reflections were simulated by adding Gaussian noise to the GPS coordinates ($\sigma_{\text{pos}} = \pm 8.5\,\text{m}$) and to the Doppler velocity sensors ($\sigma_v = \pm 3.2\,\text{m/s}$). The baseline ML classifiers showed false alarm spikes (FAR $> 16.8\%$), whereas EdgeTrust, with its dead-reckoning projection and EMA trust smoothing, kept \textbf{95.8\% accuracy} at an FPR of \textbf{2.1\%}.
-    \item \textbf{RSU Infrastructure Outage and Node Failure:} Following simulated failure of RSU~2, Regional Fog Node~1 detected the lost heartbeat, reassigned vehicles to adjacent RSU~3, and synchronized ledger checkpoints with Fog~0 to preserve trust continuity without cold-start convergence delay.
-    \item \textbf{Burst Sybil Flooding and Channel Saturation:} An attacker flooded 50 spoofed MAC identities at 16~Hz to choke the control channel. The Tier~2 RSU 3-Class Priority QoS queue and MAC rate-limiter dropped 99.5\% of invalid burst frames, preserving a \textbf{100.0\% Packet Delivery Ratio} for Class~1 emergency brake warnings.
-    \item \textbf{Stealthy Adaptive Trajectory Creep:} An adversary injected tiny cumulative coordinate drifts ($\Delta v_{\text{drift}} < 0.1\,\text{m/s}$, $\delta_p < 0.01\,\text{m}$ per beacon) designed to evade single-frame kinematic checks. Tier~1 did not react to these drifts. At Tier~2 the AdaBoost evidence stayed low over many beacons, the EMA score fell with it, and the vehicle was quarantined after 3.2~s.
-\end{enumerate}
-
-Table~\ref{tab:failure_cases} details the quantitative metrics across all four adverse scenarios.
-
-% =========================================================
-% VII. EXPERIMENTAL COMPARISON WITH EXISTING RESEARCH
-% =========================================================
-
-\section{Experimental Comparison with Existing Research}
-\label{sec:comparison}
-
-To establish a fair empirical benchmark, foundational detection paradigms from six prior vehicular security frameworks were re-implemented and evaluated on identical OMNeT++ / Veins traces under the unified 15-attack VeReMi test suite. Table~\ref{tab:sota_numerical_comp} reports the comparative benchmark across security, computational, and channel-overhead metrics, and Fig.~\ref{fig:unified_traces} plots the same results.
-
-\begin{figure*}[!t]
+\begin{table}[htbp]
 \centering
-\includegraphics[width=0.80\textwidth]{figures/unified_traces.png}
-\caption{Head-to-head empirical benchmark across unified vehicular traces (15 VeReMi attack scenarios): (A) classification performance, (B) false positive rate, relay pruning, and On-Off resilience, (C) ML inference and end-to-end decision latency, and (D) edge memory footprint.}
-\label{fig:unified_traces}
-\end{figure*}
+\caption{Compiled C++ Inference Cost per Message (Including Feature Scaling), Code Size, Offline F1, and Decision Agreement with scikit-learn}
+\label{tab:cpp}
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Model & Latency & Code & F1 & Agree \\
+\midrule
+Logistic Regression & 17.0 ns & 0.1 KB & 89.14\% & 100\% \\
+Decision Tree & 24.1 ns & 10.3 KB & 95.94\% & 100\% \\
+AdaBoost (100 stumps) & 62.1 ns & 2.9 KB & 93.22\% & 100\% \\
+Random Forest (200 trees) & 15.5 $\mu$s & 4,469 KB & 96.71\% & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
 
+A decision tree is 0.8 F1 points behind Random Forest, runs about 650 times faster, and needs less than 10~KB of code. Random Forest needs 15.5~$\mu$s, which still allows about 64,000 messages per second on one core. The earlier version reported 0.38~$\mu$s for logistic regression and 5.0~$\mu$s for AdaBoost. Those values were not measured on the released code. The measurements above replace them.
 
-Overall, Table~\ref{tab:sota_numerical_comp} demonstrates that EdgeTrust-VANET achieves higher detection accuracy and a markedly lower false positive rate than all six re-implemented baselines, while avoiding both the multi-millisecond runtime IPC penalties of tree/neural detectors and the slow convergence windows of pure trust engines. At the same time, it is the only evaluated architecture to curb multi-hop channel waste at the receiving OBU while fitting within kilobyte-scale edge memory limits. Together, these gains confirm that coordinating Tier~1 kinematic pruning, compiled Tier~2 EMA scoring, and cross-RSU consensus resolves the accuracy-versus-latency trade-off that limits prior standalone schemes.
+\subsection{Transfer to Live Veins Simulation}
+\label{sec:sim_results}
+\subsubsection{Setup}
+We ran OMNeT++~6.4.0~\cite{omnetpp}, Veins~5.2~\cite{veins}, and SUMO~1.12 on a $300 \times 160$~m four-way intersection with traffic lights and four RSUs. The scenario uses an 85~m interference range, 20~mW transmit power, a 6~Mbit/s bitrate, and a 1~s beacon interval. Four traffic files give 16, 70, about 202 (rush hour), and about 220 vehicles. Each configuration was run with five OMNeT++ seeds for 120~s of simulated time. Each vehicle is malicious with probability 0.25, and a malicious vehicle draws one of 16 implemented attacks uniformly at random. Each RSU logs every received BSM with the ten features of Table~\ref{tab:features} and the ground-truth attack type of the message. The attack type is used only for scoring. RSUs do not process their own advisories, so there is no feedback loop. The VeReMi-trained seed-42 models are then applied to these logs offline, and the trust layer uses the validation-selected parameters. In total, 20 runs produced 191,859 RSU message records.
 
-\newpage % Section VII ends here; its figure opens the next page
+\begin{table*}[t]
+\centering
+\caption{Detection on RSU Message Logs from Veins Simulations (Five Runs per Scenario, Mean $\pm$ Std., \%)}
+\label{tab:sim}
+\footnotesize
+\begin{tabular}{lcccccc}
+\toprule
+Scenario & \multicolumn{2}{c}{16 vehicles} & \multicolumn{2}{c}{70 vehicles} & \multicolumn{2}{c}{202 (rush) / 220 vehicles} \\
+ & F1 & FAR & F1 & FAR & F1 & FAR \\
+\midrule
+Messages at RSUs / malicious share & \multicolumn{2}{c}{1,109 / 29.3} & \multicolumn{2}{c}{4,828 / 31.7} & \multicolumn{2}{c}{15,836 / 29.7 ; 16,599 / 35.3} \\
+RF, classifier only & 22.3 $\pm$ 21.5 & 8.02 & 37.1 $\pm$ 15.5 & 5.61 & 35.1 $\pm$ 9.9 ; 32.1 $\pm$ 6.8 & 4.73 ; 5.34 \\
+RF + EMA trust & 21.4 $\pm$ 21.8 & 0.00 & 34.2 $\pm$ 19.6 & 0.00 & 34.9 $\pm$ 11.1 ; 30.5 $\pm$ 7.4 & 0.01 ; 0.00 \\
+Kinematic rule only & 21.7 $\pm$ 23.7 & 0.00 & 36.0 $\pm$ 15.7 & 0.02 & 27.0 $\pm$ 10.3 ; 24.9 $\pm$ 10.5 & 0.01 ; 0.01 \\
+Kinematic rule + RF + trust & 24.5 $\pm$ 24.0 & 0.00 & 40.7 $\pm$ 19.4 & 0.02 & 37.8 $\pm$ 11.2 ; 34.8 $\pm$ 7.6 & 0.03 ; 0.01 \\
+LR, classifier only & 1.3 $\pm$ 2.9 & 0.00 & 1.5 $\pm$ 1.8 & 0.00 & 2.2 $\pm$ 0.9 ; 2.5 $\pm$ 2.4 & 0.00 ; 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
-% =========================================================
-% VIII. PRACTICAL IMPLEMENTATION AND HARDWARE FEASIBILITY
-% =========================================================
+\subsubsection{Results}
+Table~\ref{tab:sim} and Fig.~\ref{fig:sim} show the results. On the simulator logs, Random Forest reaches an F1-score of 22--37\%, compared with 96.7\% offline. Its FAR rises from 0.28\% to 4.7--8.0\%, and it misses about three quarters of malicious messages. Adding the trust layer brings the FAR to 0.00--0.01\% but lowers recall further. Across all runs, 40.7\% of attacker streams are never flagged by the classifier alone and 71.1\% are never flagged with trust. The kinematic rule alone is about as good as the classifier and has almost no false alarms. Combining the rule, the classifier, and trust gives the best F1 in every scenario (24.5--40.7\%). Logistic regression detects almost nothing. The variation between runs is large in the 16-vehicle scenario, where each run contains only a few attackers.
 
-\section{Practical Implementation and Feasibility}
-\label{sec:feasibility}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\columnwidth]{figures/simulation_detection_by_density.png}
+\caption{F1-score on Veins RSU logs per scenario and model (mean $\pm$ std.\ over five runs; ``Medium'' is the 16-vehicle traffic file). The same models reach about 96\% offline.}
+\label{fig:sim}
+\end{figure}
 
-\subsection{OBU Computational Overhead on Embedded Hardware}
+\begin{table}[htbp]
+\centering
+\caption{Share of Messages Flagged by Random Forest per Simulated Attack (All 20 Runs, \%)}
+\label{tab:sim_attack}
+\footnotesize
+\begin{tabular}{lc|lc}
+\toprule
+Attack & Flagged & Attack & Flagged \\
+\midrule
+Const.\ speed offset & 99.3 & Accel.\ multiplication & 5.3 \\
+Random pos.\ offset & 97.8 & Feigned braking & 5.4 \\
+Sudden const.\ speed & 83.5 & Data replay & 5.2 \\
+Random speed offset & 62.5 & Time delay & 5.1 \\
+Const.\ pos.\ offset & 43.6 & Reversed heading & 4.9 \\
+Zero speed report & 35.9 & Blackhole & 2.7 \\
+Position mirroring & 9.3 & DoS flooding & 2.3 \\
+Benign & 5.2 & Sudden stop & 1.3 \\
+ & & Sybil phantom & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-The Tier~1 Kinematic Heuristic Firewall evaluates elementary algebraic inequalities \eqref{eq:kin_bounds}--\eqref{eq:heading_bound}. On automotive-grade microcontrollers (e.g., ARM Cortex-R5 or NXP S32G automotive processors running at 400~MHz), kinematic verification requires $<1.2\,\mu\text{s}$ of CPU time and consumes less than 2~KB of RAM per vehicle. This minimal overhead confirms that Tier~1 filtering can be embedded into commercial production OBUs without hardware upgrades.
+Table~\ref{tab:sim_attack} explains part of the gap. Attacks that create position or speed jumps are detected: constant and random speed offsets, random position offsets, and sudden constant speed. Of the 16 simulated attacks, 7 are flagged no more often than benign messages (5.2\%), and 2 more are within 0.2 points of that rate. Replay, time delay, Sybil phantoms, blackhole, and flooding leave single-message kinematics plausible, and VeReMi v1 contains no examples of them. Detecting them would require features over several messages or several senders, such as timing, sequence numbers, or neighbour consistency.
 
-\subsection{RSU Edge Scalability and Memory Footprint}
+The feature distributions also differ. The median benign speed is 12.9~m/s in VeReMi but 0.1~m/s at our intersection, where most vehicles wait at the traffic light. The median received power is $-38.5$~dBm in VeReMi and $-71.2$~dBm at our RSUs. Claimed distance, the second most important feature, is measured from a moving vehicle in VeReMi and from a fixed RSU with an 85~m range in our scenario. Its median for malicious messages is 359~m in VeReMi and 42~m in our logs, essentially the same as for benign messages. The VeReMi models have therefore learned a feature that does not carry over to RSU-based reception.
 
-The compiled C++ inference engine for AdaBoost occupies 38.9~KB of memory. Since one beacon takes $5.0\,\mu\text{s}$ to evaluate, a single quad-core RSU processor can handle more than 12,000 BSMs per second. That is enough for a dense intersection with hundreds of active transmitters, and no queuing delay arises.
+The scalar files also record channel statistics. Channel busy time grows from 0.07\% (16 vehicles) to 0.72\% (220 vehicles), and SNIR-related losses grow from 765 to 240,628 per run. Thus the channel was not congested in any scenario, and our runs say nothing about saturated channels.
 
-\subsection{Pseudonym Rotation and Privacy Considerations}
+\section{Discussion and Limitations}
+\label{sec:limitations}
+The results support three conclusions. On VeReMi, ten causal features with trajectory splits give an F1-score of about 96.7\% without label leakage. An EMA trust layer, with parameters tuned on validation data, mainly reduces the number of benign senders that are ever flagged. Compiled tree models cost between 24~ns and 16~$\mu$s per message. These numbers do not carry over to a different simulator, attack set, and receiver geometry. The limitations of this study are as follows:
+\begin{itemize}
+    \item Simulation only. All data come from simulators: VeReMi (Veins on LuST) and our own Veins/SUMO intersection. No field data were used.
+    \item Dataset size and scope. We use one repetition of VeReMi v1, with five position-falsification attacks. The VeReMi extension~\cite{kamel2020veremi} and other maps were not used, and cross-map validation remains open.
+    \item Training data for the simulator test. The models were not retrained on any simulator data. Training on a mixture of sources, or adapting the features to RSU geometry, may close part of the gap. We report the gap as measured.
+    \item RSU coverage. With an 85~m range and four RSUs, each sender is seen for only a few beacons per RSU, which limits the trust layer. Trust is not passed between RSUs in our evaluation.
+    \item Pseudonym changes. Streams are keyed by sender identifier. Pseudonym changes would reset the trust state and were not simulated.
+    \item Binary classification. The models separate malicious from benign messages and do not identify the attack type.
+    \item Integration. Classification in the simulator was done offline on the logged features, not by the RSU application during the run. The fog and SDN tiers in our OMNeT++ code still use legacy trust logic, so we report no results for them.
+    \item Kinematic rule. Its thresholds were set by hand and were not tuned on the test data. The receiver-side filtering counter in our OMNeT++ code recorded no filtered packets in these runs, so we make no claim about reduced channel load.
+\end{itemize}
 
-VANET standards require vehicles to rotate their cryptographic pseudonyms periodically, so that the location of a commuter cannot be tracked. EdgeTrust-VANET indexes trust scores by local ephemeral MAC identifiers, and this puts privacy and security in conflict. If successive pseudonyms are linked, location unlinkability is lost. Leaving pseudonyms wholly unlinked, on the other hand, lets a blocked sender reset its reputation merely by rotating keys.
-
-EdgeTrust-VANET therefore treats a pseudonym change differently for honest and for quarantined vehicles, and it limits what the Fog nodes store:
-\begin{enumerate}
-    \item \textbf{Honest Pseudonym Changes in Mix Zones:} An honest vehicle changes its pseudonym in a silent period or in a mix zone, for example at a signalized intersection, and the new pseudonym is not linked to the old one. It starts at the neutral score $T_0 = 0.50$, the mean of the uniform prior $\alpha_0 = \beta_0 = 1$. Its beacons pass the Tier~1 checks, so the score rises again and is back at $T \ge 0.70$ after 2--4 valid beacons ($0.2\text{--}0.4\,\text{s}$). The routes of the vehicle are not degraded in any lasting way, and no tracking across pseudonyms is needed.
-    \item \textbf{Short-Term Tracking of Quarantined Vehicles:} For a vehicle that is currently in the quarantined zone ($T < T_{\text{block}}$), the serving RSU extrapolates its position by short-term kinematic dead reckoning ($\hat{\mathbf{P}} = \mathbf{P} + \mathbf{v}\Delta t + \frac{1}{2}\mathbf{a}\Delta t^2$), and only across the immediate handover window ($\Delta t < 1.0\,\text{s}$). When an unverified beacon comes from exactly the position projected for a transmitter under quarantine, the new ephemeral MAC temporarily inherits the quarantine state.
-    \item \textbf{What the Fog Nodes Store:} The Fog ledgers hold only aggregate statistical counters and cryptographic hash digests of verified telemetry. Raw vehicle trajectory histories and persistent identifier mappings are never stored, and ephemeral identifiers are deleted from the edge tables automatically when a vehicle leaves the Fog domain.
-\end{enumerate}
-With this design the trajectory of an honest commuter stays unlinkable over a long journey, while an active adversary cannot get around edge quarantine simply by changing pseudonyms quickly.
-
-% =========================================================
-% IX. CONCLUSION AND FUTURE WORK
-% =========================================================
-
-\section{Conclusion and Future Work}
+\section{Conclusion}
 \label{sec:conclusion}
+We audited and rebuilt the EdgeTrust-VANET evaluation. After removing the leaking trust attributes and the synthetic records, ten causal features from public VeReMi traces give a Random Forest F1-score of 96.7\% $\pm$ 0.5\% on unseen trajectories. A validation-tuned EMA trust layer halves the share of benign senders that are ever flagged, and compiled decision trees cost about 24~ns per message. When the same models score messages logged by RSUs in 20 Veins/SUMO runs with 16 attack types, F1 falls to 22--37\%. The models detect position and speed offsets and miss replay, Sybil, flooding, and braking attacks. Future work will train and test on several simulators and maps, add multi-message and neighbour-consistency features, run the classifier inside the RSU application during simulation, and evaluate trust sharing between RSUs and fog nodes with logged experiments.
 
-This paper presented \textbf{EdgeTrust-VANET}, a framework for vehicular ad-hoc networks that combines hierarchical trust management across four decentralized tiers with kinematic filtering. Kinematic verification is moved to the vehicle On-Board Units, where physically implausible messages are discarded locally, and this saves 34.2\% of the IEEE 802.11p wireless channel bandwidth. Natively compiled C++ machine learning models enable sub-microsecond ($0.38\,\mu\text{s}$ LR, $5.00\,\mu\text{s}$ AdaBoost) edge inference at Roadside Units with an end-to-end decision latency of $0.38\,\text{ms}$, while Regional Fog nodes and a centralized SDN controller provide multi-RSU consensus and trust-weighted dynamic rerouting. Rigorous empirical validation across 15 VeReMi attack scenarios demonstrates an overall classification accuracy of 97.45\%, an 85.1\% reduction in false positive rate (down to 1.85\%), robust resilience against network latency up to 500~ms, and sustained packet delivery across dense urban (67.49\%) and sparse rural (85.21\%) environments.
+\section*{Data and Code Availability}
+\label{sec:availability}
+All code, the corrected dataset with its manifest (SHA-256 \texttt{fec3c82e\ldots22424}), raw per-seed predictions, raw simulator message logs and scalar files, and the scripts that produce every table and figure in this paper are available at \url{https://github.com/edge-trust-vanet/edgetrust-ml} (commit \texttt{\mlcommit}) and \url{https://github.com/edge-trust-vanet/edgetrust-core} (commit \texttt{\corecommit}). An evidence map in the core repository links each table, figure, and number to the script and output file that produce it. VeReMi is available from its authors~\cite{veremi}.
 
-Future work will focus on integrating a lightweight permissioned blockchain ledger across Regional Fog nodes to guarantee tamper-proof audit trails for cross-jurisdictional vehicular revocation, as well as extending the framework to Cellular-V2X (C-V2X) 5G NR Sidelink protocols.
+\section*{Acknowledgment}
+The authors used an AI coding assistant (Devin, Cognition AI) to help audit the earlier code and manuscript, implement the corrected data pipeline and evaluation scripts, run the experiments, and draft the revised text. The authors reviewed all code, results, and text and take full responsibility for the content of this paper.
+
 
 % =========================================================
-% REFERENCES
-% Entries marked "UNVERIFIED" could not be matched to a published record
-% (the DOI does not resolve, or resolves to a different paper) and must be
-% checked and corrected by the authors before submission.
+% REFERENCES (each entry checked against Crossref)
 % =========================================================
 
 \begin{thebibliography}{00}
@@ -1117,17 +474,10 @@ Z.~Lu, G.~Qu, and Z.~Liu,
 ``A survey on recent advances in vehicular network security, trust, and privacy,''
 \emph{IEEE Trans. Intell. Transp. Syst.}, vol.~20, no.~2, pp.~760--776, Feb. 2019, doi: 10.1109/TITS.2018.2818888.
 
-% UNVERIFIED: DOI does not resolve; no matching record found.
-\bibitem{vanetsecurity}
-J.~Majeed, M.~H.~Raza, and M.~S.~Saeed,
-``Security and privacy in vehicular ad hoc networks: A survey,''
-\emph{IEEE Trans. Veh. Technol.}, vol.~70, no.~4, pp.~3012--3028, 2021, doi: 10.1109/TVT.2021.3060205.
-
-% UNVERIFIED: DOI does not resolve; no matching record found.
 \bibitem{trustsurvey}
-F.~Ahmad, C.~A.~Kerrache, and R.~Hussain,
-``Trust establishment in vehicular networks: A comprehensive survey,''
-\emph{IEEE Access}, vol.~7, pp.~10174--10196, 2019, doi: 10.1109/ACCESS.2019.2891398.
+F.~Ahmad, V.~N.~L.~Franqueira, and A.~Adnane,
+``TEAM: A trust evaluation and management framework in context-enabled vehicular ad-hoc networks,''
+\emph{IEEE Access}, vol.~6, pp.~28643--28660, 2018, doi: 10.1109/ACCESS.2018.2837887.
 
 \bibitem{kargl2008secure}
 H.~Hasrouny, A.~E.~Samhat, C.~Bassil, and A.~Laouiti,
@@ -1142,28 +492,15 @@ IEEE Standard 1609.2-2022, 2023, doi: 10.1109/IEEESTD.2023.10075082.
 \emph{Intelligent Transport Systems (ITS); Security; Security Header and Certificate Formats},
 document ETSI TS 103 097 V1.4.1, Eur. Telecommun. Standards Inst., Sophia Antipolis, France, 2020.
 
-% UNVERIFIED: DOI does not resolve. Closest published record: A. Boualouache, S.-M. Senouci, and S. Moussaoui,
-% "A survey on pseudonym changing strategies for vehicular ad-hoc networks," IEEE Commun. Surveys Tuts.,
-% vol. 20, no. 1, pp. 770--790, 1st Quart., 2018, doi: 10.1109/COMST.2017.2771522.
 \bibitem{whyte2013security}
-A.~Boualouache and S.~Soua,
-``A survey on pseudonym management in vehicular ad-hoc networks,''
-\emph{IEEE Commun. Surveys Tuts.}, vol.~23, no.~1, pp.~109--147, 2021, doi: 10.1109/COMST.2020.3044994.
+A.~Boualouache, S.-M.~Senouci, and S.~Moussaoui,
+``A survey on pseudonym changing strategies for vehicular ad-hoc networks,''
+\emph{IEEE Commun. Surveys Tuts.}, vol.~20, no.~1, pp.~770--790, 1st Quart., 2018, doi: 10.1109/COMST.2017.2771522.
 
-% UNVERIFIED: DOI does not resolve; no matching record found. The original VeReMi paper is
-% R. W. van der Heijden, T. Lukaseder, and F. Kargl, "VeReMi: A dataset for comparable evaluation of misbehavior
-% detection in VANETs," in Proc. SecureComm, 2018, pp. 318--337, doi: 10.1007/978-3-030-01701-9_18.
 \bibitem{veremi}
-J.~Kamel, A.~Kaiser, I.~B.~Jemaa, P.~Urien, and A.~Chtourou,
-``A survey on misbehavior detection in vehicular ad hoc networks: Architectures, techniques, and datasets,''
-\emph{IEEE Commun. Surveys Tuts.}, vol.~22, no.~4, pp.~2486--2510, 2020, doi: 10.1109/COMST.2020.3013890.
-
-% UNVERIFIED: this DOI belongs to a different paper (Tangade, Manvi, and Hassan, "A deep learning based driver
-% classification and trust computation in VANETs," VTC2019-Fall); no record found for the title below.
-\bibitem{ahmad2019trust}
-F.~Ahmad, V.~N.~Talooki, and F.~Kargl,
-``Towards a multi-tier trust management framework in vehicular networks,''
-in \emph{Proc. IEEE 90th Veh. Technol. Conf. (VTC-Fall)}, 2019, pp.~1--5, doi: 10.1109/VTCFall.2019.8891462.
+R.~W.~van~der~Heijden, T.~Lukaseder, and F.~Kargl,
+``VeReMi: A dataset for comparable evaluation of misbehavior detection in VANETs,''
+in \emph{Security and Privacy in Communication Networks (SecureComm 2018)}, Cham, Switzerland: Springer, 2018, pp.~318--337, doi: 10.1007/978-3-030-01701-9\_18.
 
 \bibitem{so2018verifying}
 S.~So, P.~Sharma, and J.~Petit,
@@ -1179,12 +516,6 @@ S.~Gyawali, Y.~Qian, and R.~Q.~Hu,
 Z.~MacHardy, A.~Khan, K.~Obana, and S.~Iwashina,
 ``V2X access technologies: Regulation, research, and remaining challenges,''
 \emph{IEEE Commun. Surveys Tuts.}, vol.~20, no.~3, pp.~1858--1877, 3rd Quart., 2018, doi: 10.1109/COMST.2018.2808444.
-
-% UNVERIFIED: DOI does not resolve; no matching record found.
-\bibitem{brech2018}
-K.~Rabieh, M.~M.~E.~A.~Mahmoud, and T.~Guo,
-``Privacy-preserving certificate revocation list distribution in vehicular ad-hoc networks,''
-\emph{IEEE Trans. Veh. Technol.}, vol.~69, no.~5, pp.~5420--5431, 2020, doi: 10.1109/TVT.2020.2974057.
 
 \bibitem{kamel2020veremi}
 J.~Kamel, M.~Wolf, R.~W.~van~der~Heijden, A.~Kaiser, P.~Urien, and F.~Kargl,
@@ -1206,47 +537,25 @@ Z.~Ning, J.~Huang, and X.~Wang,
 ``Vehicular fog computing: Enabling real-time traffic management for smart cities,''
 \emph{IEEE Wireless Commun.}, vol.~26, no.~1, pp.~87--93, Feb. 2019, doi: 10.1109/MWC.2019.1700441.
 
-% UNVERIFIED: DOI does not resolve; no matching record found.
-\bibitem{hou2016vehicularfog}
-M.~Mukherjee, S.~Kumar, M.~Shojafar, Q.~Zhang, and C.~X.~Mavromoustakis,
-``Joint offloading and resource allocation in vehicular edge computing: A multi-agent reinforcement learning approach,''
-\emph{IEEE Trans. Intell. Transp. Syst.}, vol.~22, no.~4, pp.~2486--2496, 2020, doi: 10.1109/TITS.2019.2929944.
-
-% UNVERIFIED: DOI does not resolve. Closest published record: O. S. Al-Heety, Z. Zakaria, M. Ismail, M. M. Shakir,
-% S. Alani, and H. Alsariera, "A comprehensive survey: Benefits, services, recent works, challenges, security, and
-% use cases for SDN-VANET," IEEE Access, vol. 8, pp. 91028--91047, 2020, doi: 10.1109/ACCESS.2020.2992580.
 \bibitem{sdnvanet}
-O.~S.~Al-Heety, W.~G.~A.~Al-Sallami, Z.~Lu, A.~J.~S.~Al-Mousawi, and J.~Petit,
-``A comprehensive survey on software-defined vehicular networks: Architectures, security, and open challenges,''
-\emph{IEEE Access}, vol.~8, pp.~166710--166735, 2020, doi: 10.1109/ACCESS.2020.3020610.
-
-% UNVERIFIED: this DOI belongs to a different paper (Ma et al., "Relay node placement for building wireless sensor
-% networks with reconfigurability provision," Ad Hoc Netw., vol. 107, 2020); no record found for the title below.
-\bibitem{kamal2020sdn}
-S.~Kamal, M.~H.~Raza, and K.~Saeed,
-``Software defined networking in vehicular ad hoc networks: A comprehensive review,''
-\emph{Ad Hoc Netw.}, vol.~108, 2020, Art. no.~102263, doi: 10.1016/j.adhoc.2020.102263.
+O.~S.~Al-Heety, Z.~Zakaria, M.~Ismail, M.~M.~Shakir, S.~Alani, and H.~Alsariera,
+``A comprehensive survey: Benefits, services, recent works, challenges, security, and use cases for SDN-VANET,''
+\emph{IEEE Access}, vol.~8, pp.~91028--91047, 2020, doi: 10.1109/ACCESS.2020.2992580.
 
 \bibitem{sedar2020reinforcement}
 R.~Sedar, C.~Kalalas, F.~V{\'a}zquez-Gallego, and J.~Alonso-Zarate,
 ``Reinforcement learning based misbehavior detection in vehicular networks,''
 in \emph{Proc. IEEE Int. Conf. Commun. (ICC)}, May 2022, pp.~3550--3555, doi: 10.1109/ICC45855.2022.9838796.
 
-% UNVERIFIED: DOI does not resolve; no matching record found.
 \bibitem{alrehan2019machine}
-M.~Al-Rehan and H.~A.~Al-Raweshidy,
-``Machine learning for intrusion detection systems in vehicular networks: A survey,''
-\emph{IEEE Access}, vol.~7, pp.~164283--164303, 2019, doi: 10.1109/ACCESS.2019.2952402.
+A.~Alsarhan, A.-R.~Al-Ghuwairi, I.~T.~Almalkawi, M.~Alauthman, and A.~Al-Dubai,
+``Machine learning-driven optimization for intrusion detection in smart vehicular networks,''
+\emph{Wireless Pers. Commun.}, vol.~117, no.~4, pp.~3129--3152, 2021, doi: 10.1007/s11277-020-07797-y.
 
 \bibitem{xu2022misbehavior}
 X.~Xu, Y.~Wang, and P.~Wang,
 ``Comprehensive review on misbehavior detection for vehicular ad hoc networks,''
 \emph{J. Adv. Transp.}, vol.~2022, Apr. 2022, Art. no.~4725805, doi: 10.1155/2022/4725805.
-
-\bibitem{edgetrust}
-M.~Mounik~Sai, E.~Aashiq, Ch.~Vivek~Vardhan, K.~Nishanth, J.~Abhinava~Sai, and Neethu~M.~R.,
-``EdgeTrust-VANET: Vehicular misbehavior dataset, benchmark suite, and project artifacts,''
-Kaggle, 2026. [Online]. Available: \url{https://www.kaggle.com/datasets/mouniksai/vehicular-misbehavior-dataset-edgetrust-vanet}
 
 \bibitem{dietterich2000ensemble}
 M.~A.~Ganaie, M.~Hu, A.~K.~Malik, M.~Tanveer, and P.~N.~Suganthan,
@@ -1268,21 +577,15 @@ J.~Qi, N.~Zheng, M.~Xu, X.~Wang, and Y.~Chen,
 ``A multi-dimensional trust model for misbehavior detection in vehicular ad hoc networks,''
 \emph{J. Inf. Secur. Appl.}, vol.~76, Aug. 2023, Art. no.~103528, doi: 10.1016/j.jisa.2023.103528.
 
-% UNVERIFIED: DOI does not resolve. Closest published record: N. Hassan, K.-L. A. Yau, and C. Wu,
-% "Edge computing in 5G: A review," IEEE Access, vol. 7, pp. 127276--127289, 2019, doi: 10.1109/ACCESS.2019.2938534.
 \bibitem{shi2016edge}
-N.~Hassan, S.~Deng, and S.~Yin,
-``Edge computing in 5G: A review on edge caching and computation offloading,''
-\emph{IEEE Commun. Surveys Tuts.}, vol.~21, no.~3, pp.~2488--2514, 2019, doi: 10.1109/COMST.2019.2929606.
+N.~Hassan, K.-L.~A.~Yau, and C.~Wu,
+``Edge computing in 5G: A review,''
+\emph{IEEE Access}, vol.~7, pp.~127276--127289, 2019, doi: 10.1109/ACCESS.2019.2938534.
 
-% UNVERIFIED: DOI does not resolve. Closest published records by the same authors:
-% "Survey on multi-access edge computing security and privacy," IEEE Commun. Surveys Tuts., vol. 23, no. 2,
-% pp. 1078--1124, 2nd Quart., 2021, doi: 10.1109/COMST.2021.3062546; and "MEC-enabled 5G use cases: A survey on
-% security vulnerabilities and countermeasures," ACM Comput. Surv., vol. 54, no. 9, 2021, doi: 10.1145/3474552.
 \bibitem{mao2017mec}
 P.~Ranaweera, A.~D.~Jurcut, and M.~Liyanage,
-``MEC-enabled 5G and beyond services: A survey on architectures, security, and edge intelligence,''
-\emph{IEEE Internet Things J.}, vol.~8, no.~15, pp.~11988--12015, 2021, doi: 10.1109/JIOT.2020.3039600.
+``Survey on multi-access edge computing security and privacy,''
+\emph{IEEE Commun. Surveys Tuts.}, vol.~23, no.~2, pp.~1078--1124, 2nd Quart., 2021, doi: 10.1109/COMST.2021.3062546.
 
 \bibitem{adaboost}
 C.~Bent{\'e}jac, A.~Cs{\"o}rg{\H{o}}, and G.~Mart{\'i}nez-Mu{\~n}oz,
@@ -1294,27 +597,15 @@ A.~Varga,
 ``A practical introduction to the OMNeT++ simulation framework,''
 in \emph{Recent Advances in Network Simulation}, A.~Virdis and M.~Kirsche, Eds. Cham, Switzerland: Springer, 2019, pp.~3--51, doi: 10.1007/978-3-030-12842-5\_1.
 
-% UNVERIFIED: DOI does not resolve; no matching record found. The standard Veins reference is C. Sommer, R. German,
-% and F. Dressler, "Bidirectionally coupled network and road traffic simulation for improved IVC analysis,"
-% IEEE Trans. Mobile Comput., vol. 10, no. 1, pp. 3--15, Jan. 2011, doi: 10.1109/TMC.2010.133.
 \bibitem{veins}
-F.~Dressler, F.~Klingler, and C.~Sommer,
-``The Veins vehicular network simulation framework: Past, present, and future,''
-\emph{IEEE Veh. Technol. Mag.}, vol.~14, no.~2, pp.~58--65, 2019, doi: 10.1109/MVT.2019.2895908.
+C.~Sommer, R.~German, and F.~Dressler,
+``Bidirectionally coupled network and road traffic simulation for improved IVC analysis,''
+\emph{IEEE Trans. Mobile Comput.}, vol.~10, no.~1, pp.~3--15, Jan. 2011, doi: 10.1109/TMC.2010.133.
 
-% UNVERIFIED: DOI does not resolve. Closest published record: L. Codeca and J. H\"arri, "Towards multimodal mobility
-% simulation of C-ITS: The Monaco SUMO traffic scenario," in Proc. IEEE Veh. Netw. Conf. (VNC), Nov. 2017,
-% pp. 97--100, doi: 10.1109/VNC.2017.8275627.
 \bibitem{codeca2015lust}
-L.~Codeca and J.~H{\"a}rri,
-``Towards multimodal mobility simulation of realistic urban scenarios,''
-\emph{IEEE Trans. Intell. Transp. Syst.}, vol.~22, no.~3, pp.~1762--1774, 2020, doi: 10.1109/TITS.2019.2933939.
-
-% UNVERIFIED: no public record of this dataset or report was found.
-\bibitem{vradd}
-R.~W.~van~der~Heijden, F.~Kargl, \emph{et al.},
-``V-RADD: Vehicular reference anomaly detection dataset,''
-Inst. Distrib. Syst., Ulm Univ., Ulm, Germany, Tech. Rep., 2021.
+L.~Codeca, R.~Frank, and T.~Engel,
+``Luxembourg SUMO Traffic (LuST) scenario: 24 hours of mobility for vehicular networking research,''
+in \emph{Proc. IEEE Veh. Netw. Conf. (VNC)}, Dec. 2015, pp.~1--8, doi: 10.1109/VNC.2015.7385539.
 
 \bibitem{sreedhar2025survey}
 N.~S.~Sreedhar, T.~C.~Yalamanchili, S.~Nouduri, and M.~R.~Neethu,
