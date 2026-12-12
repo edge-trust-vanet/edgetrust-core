@@ -42,8 +42,8 @@
 \setcounter{dbltopnumber}{3}
 
 \graphicspath{{figures/}{./}}
-\newcommand{\mlcommit}{7efc538}
-\newcommand{\corecommit}{65b4a78}
+\newcommand{\mlcommit}{51b1a4a}
+\newcommand{\corecommit}{290e2d5}
 
 \begin{document}
 \history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
@@ -588,6 +588,7 @@ Traffic (vehicles) & 16, 70, $\approx$202 (rush hour), $\approx$220 \\
 Attackers & each vehicle with probability 0.25 \\
 Attack types & 16, drawn uniformly per attacker \\
 Simulated time, runs & 120 s, 5 seeds per scenario \\
+Released dataset & + 80 runs of 300 s; 2,343,399 messages \\
 RSU streams (20 runs) & 6,627 (1,968 malicious) \\
 Messages per stream & median 16 (VeReMi: 26) \\
 \bottomrule
@@ -726,12 +727,19 @@ Seed held out & RF & 87.9 $\pm$ 3.3 & 78.7 $\pm$ 5.3 & 0.10 $\pm$ 0.05 \\
 Mixed (VeReMi+Veins), & RF & 84.0 $\pm$ 5.6 & 74.4 $\pm$ 5.4 & 1.22 $\pm$ 2.19 \\
 scenario held out & DT & 83.2 $\pm$ 4.6 & 72.8 $\pm$ 5.0 & 0.96 $\pm$ 1.37 \\
  & LightGBM & 88.1 $\pm$ 2.4 & 80.0 $\pm$ 2.8 & 0.68 $\pm$ 0.95 \\
+\midrule
+80 dataset runs$^\dagger$ & RF & 88.2 & 78.9 & 0.04 \\
+$\rightarrow$ 20 evaluation runs & DT & 87.5 & 77.9 & 0.06 \\
+ & LightGBM & 91.4 & 84.3 & 0.06 \\
 \bottomrule
 \multicolumn{5}{l}{\scriptsize Reference: RF trained on VeReMi, scored on all 20 runs (Table~\ref{tab:ablation}).} \\
+\multicolumn{5}{l}{\scriptsize $^\dagger$EdgeTrust-Veins training split; one model per row, no SD.} \\
 \end{tabular}
 \end{table}
 
 Trained on Veins data, Random Forest reaches 85.8\% F1 on unseen scenarios, against 32.8\% when trained on VeReMi. Per held-out scenario, F1 is 89.4\% (220 vehicles), 89.2\% (rush hour), 84.7\% (70 vehicles), and 79.7\% (16 vehicles). The large standard deviation of the FAR comes from the 16-vehicle scenario alone (4.7\%); in the other three scenarios it is 0.14--0.20\%. Adding VeReMi to the training data does not help Random Forest, which loses 1.8 F1 points.
+
+The released EdgeTrust-Veins dataset adds a training split of 80 runs of 300~s each (repetitions 5--24 of the four scenarios, whose seeds differ from those of the evaluation runs), with 2,151,540 messages, 761,733 of them malicious. Trained on this split and tested on the 20 evaluation runs, Random Forest reaches 88.2\% F1 with a FAR of 0.04\%, and LightGBM 91.4\% with 0.06\% (Table~\ref{tab:simtrain}). Random Forest F1 per scenario is 84.2--89.3\%. More data of the same kind does not raise F1. Random Forest trained on one run per scenario reaches 87.9\% $\pm$ 0.6\% (five disjoint subsets), and on all 20 runs per scenario 88.2\%. The remaining misses are the attacks that the features cannot see (below). LightGBM detects position mirroring (76.4\% vs.\ 17.6\% of messages) and sudden stops (92.8\% vs.\ 45.0\%) much better than Random Forest. A Random Forest trained on the training split with shuffled labels reaches 0.17\% F1 on the evaluation runs.
 
 The last two columns of Table~\ref{tab:sim_attack} show which attacks become detectable. Flooding, data replay, time delay, Sybil phantoms, and blackhole go from 0--5\% to 90--100\% of messages flagged. They are detected through the timing features. A flooding sender's beacon interval falls to 0.06~s (median), and each Sybil identity is heard every 4~s with a drop ratio of 0.69, because the attacker rotates four identities. A blackhole sender's drop ratio is 0.6. Replayed and delayed beacons arrive 3.0~s after their timestamp. The last case reflects how our simulator implements these two attacks: an attacker that forged fresh timestamps would not be caught by this feature. Feigned braking, acceleration multiplication, and reversed heading stay below 0.2\% in every protocol. They falsify only BSM fields that none of our features read (Section~\ref{sec:sim_results}). Zero-speed reports and sudden stops are partly detected (54--83\%).
 
@@ -799,7 +807,7 @@ We audited and rebuilt the EdgeTrust-VANET evaluation. After removing the leakin
 
 \section*{Data and Code Availability}
 \label{sec:availability}
-All code, the corrected dataset with its manifest (SHA-256 \texttt{fec3c82e\ldots22424}), raw per-seed predictions, raw simulator message logs and scalar files, and the scripts that produce every table and figure in this paper are available at \url{https://github.com/edge-trust-vanet/edgetrust-ml} (commit \texttt{\mlcommit}) and \url{https://github.com/edge-trust-vanet/edgetrust-core} (commit \texttt{\corecommit}). An evidence map in the core repository links each table, figure, and number to the script and output file that produce it. VeReMi and VeReMi Extension are available from their authors~\cite{veremi, kamel2020veremi}. The EdgeTrust-Veins dataset, its datasheet, and its manifest are in the \texttt{dataset} folder of the core repository, and the data file can be regenerated with the scripts listed there.
+All code, the corrected dataset with its manifest (SHA-256 \texttt{fec3c82e\ldots22424}), raw per-seed predictions, raw simulator message logs and scalar files, and the scripts that produce every table and figure in this paper are available at \url{https://github.com/edge-trust-vanet/edgetrust-ml} (commit \texttt{\mlcommit}) and \url{https://github.com/edge-trust-vanet/edgetrust-core} (commit \texttt{\corecommit}). An evidence map in the core repository links each table, figure, and number to the script and output file that produce it. VeReMi and VeReMi Extension are available from their authors~\cite{veremi, kamel2020veremi}. The EdgeTrust-Veins dataset (100 runs, 2,343,399 messages, SHA-256 \texttt{898b4f80\ldots0130c0}) is documented by a datasheet, manifest, and leakage check in the \texttt{dataset} folder of the core repository, and can be regenerated with the scripts listed there. % TODO(authors): add the Zenodo DOI after depositing the data file.
 
 \section*{Acknowledgment}
 The authors used an AI coding assistant (Devin, Cognition AI) to help audit the earlier code and manuscript, implement the corrected data pipeline and evaluation scripts, run the experiments, and draft the revised text. The authors reviewed all code, results, and text and take full responsibility for the content of this paper.
