@@ -1,0 +1,33 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\newlength{\figcolw}\setlength{\figcolw}{3.5in}
+\begin{document}
+\normalsize
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.96\figcolw,
+    height=4.2cm,
+    xlabel={Beacon index},
+    ylabel={Trust score $T_t$},
+    xmin=0, xmax=4,
+    ymin=0, ymax=1.05,
+    xtick={0,1,2,3,4},
+    ytick={0,0.2,0.4,0.6,0.8,1.0},
+    grid=major,
+    legend style={font=\footnotesize, at={(0.98,0.98)}, anchor=north east},
+    tick label style={font=\footnotesize},
+    label style={font=\footnotesize}
+]
+\addplot[thick, mark=*] coordinates {
+    (0,1.000) (1,0.730) (2,0.541) (3,0.409) (4,0.316)
+};
+\addlegendentry{EMA trust trajectory}
+\addplot[thick, dashed] coordinates {(0,0.40) (4,0.40)};
+\addlegendentry{$T_{\text{block}}=0.40$}
+\end{axis}
+\end{tikzpicture}
+\end{document}
