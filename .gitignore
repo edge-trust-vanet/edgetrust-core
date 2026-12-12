@@ -32,3 +32,7 @@ __pycache__/
 
 .settings/
 .metadata/
+# LaTeX build artifacts
+*.aux
+*.log
+*.out

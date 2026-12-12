@@ -83,6 +83,12 @@ void EdgeTrustVehicleApp::initialize(int stage)
                     attackStartMessage = 9999;
                 }
             }
+        } else if (scenarioMode == "random_mix") {
+            // Each vehicle is an attacker with probability maliciousRatio; the attack type is
+            // drawn uniformly from the 16 implemented attacks (OMNeT++ RNG, varies with the seed).
+            isMalicious = (uniform(0.0, 1.0) < maliciousRatio);
+            attackType = isMalicious ? (int)intuniform(ATTACK_CONST_POS_OFFSET, ATTACK_BLACKHOLE) : ATTACK_NONE;
+            attackStartMessage = isMalicious ? 3 : 9999;
         } else {
             // "mix_all" or "mixed" (default): iterates across ALL 16 attacks!
             static const int allAttacks[16] = {
@@ -192,7 +198,7 @@ void EdgeTrustVehicleApp::handleSelfMsg(cMessage* msg)
         }
 
         // Blackhole attack: intentionally drop 70% of outgoing communications
-        bool dropThis = (attackActive && attackType == ATTACK_BLACKHOLE && ((rand() % 10) < 7));
+        bool dropThis = (attackActive && attackType == ATTACK_BLACKHOLE && (((int)intrand(RAND_MAX) % 10) < 7));
         if (dropThis) {
             totalPacketsDropped++;
             delete bsm;
@@ -282,7 +288,7 @@ void EdgeTrustVehicleApp::populateEdgeTrustMessage(EdgeTrustSafetyMessage* bsm)
     }
 
     int effectiveId = vehicleId;
-    int retx = (isMalicious && attackType == ATTACK_BLACKHOLE) ? (4 + (rand() % 6)) : (rand() % 3);
+    int retx = (isMalicious && attackType == ATTACK_BLACKHOLE) ? (4 + ((int)intrand(RAND_MAX) % 6)) : ((int)intrand(RAND_MAX) % 3);
     bool attackActive = (isMalicious && sequenceNumber >= attackStartMessage);
 
     // ── Simulate VeReMi-NextGen Complete Attack Catalog ──
@@ -301,8 +307,8 @@ void EdgeTrustVehicleApp::populateEdgeTrustMessage(EdgeTrustSafetyMessage* bsm)
                 break;
             }
             case ATTACK_RANDOM_POS_OFFSET: {
-                double rX = ((rand() % 2 == 0 ? 1.0 : -1.0) * (20.0 + (rand() % 50)));
-                double rY = ((rand() % 2 == 0 ? 1.0 : -1.0) * (20.0 + (rand() % 50)));
+                double rX = (((int)intrand(RAND_MAX) % 2 == 0 ? 1.0 : -1.0) * (20.0 + ((int)intrand(RAND_MAX) % 50)));
+                double rY = (((int)intrand(RAND_MAX) % 2 == 0 ? 1.0 : -1.0) * (20.0 + ((int)intrand(RAND_MAX) % 50)));
                 currentPos.x += rX; currentPos.y += rY;
                 bsmPayload = "ATTACK: RandomPosOffset (+-50m)";
                 findHost()->bubble(bsmPayload.c_str());
@@ -333,7 +339,7 @@ void EdgeTrustVehicleApp::populateEdgeTrustMessage(EdgeTrustSafetyMessage* bsm)
                 break;
             }
             case ATTACK_RANDOM_SPEED_OFFSET: {
-                double rSpd = (rand() % 2 == 0 ? 1.0 : -1.0) * (4.0 + (rand() % 5));
+                double rSpd = ((int)intrand(RAND_MAX) % 2 == 0 ? 1.0 : -1.0) * (4.0 + ((int)intrand(RAND_MAX) % 5));
                 spdMag = std::max(0.0, spdMag + rSpd);
                 currentSpd = Coord(headingVec.x * spdMag, headingVec.y * spdMag, 0);
                 bsmPayload = "ATTACK: RandomSpeedOffset (+-6m/s)";
@@ -740,7 +746,7 @@ void EdgeTrustVehicleApp::onBSM(DemoSafetyMessage* bsm)
             findHost()->getDisplayString().setTagArg("t", 1, "t");
             findHost()->getDisplayString().setTagArg("t", 2, "blue");
         } else {
-            if (rand() % 3 == 0) findHost()->bubble("OBU: RSU Signal Verified");
+            if ((int)intrand(RAND_MAX) % 3 == 0) findHost()->bubble("OBU: RSU Signal Verified");
         }
         return;
     }
@@ -763,6 +769,8 @@ void EdgeTrustVehicleApp::drawArrow(const Coord& from, const Coord& to, const st
 void EdgeTrustVehicleApp::finish()
 {
     DemoBaseApplLayer::finish();
+    recordScalar("edgeTrust_isMalicious", isMalicious ? 1 : 0);
+    recordScalar("edgeTrust_attackType", attackType);
     recordScalar("edgeTrust_totalPacketsSent", totalPacketsSent);
     recordScalar("edgeTrust_totalPacketsDropped", totalPacketsDropped);
     recordScalar("edgeTrust_totalHeuristicFiltered", totalHeuristicFiltered);

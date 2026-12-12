@@ -3,11 +3,10 @@
 
 set -e
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VEINS_DIR="$PROJECT_DIR/omnetpp/veins/examples/veins"
-if [ ! -d "$VEINS_DIR" ]; then
-    VEINS_DIR="/home/aashiq/Desktop/FinalYearProject/edgetrust-test/omnetpp/veins/examples/veins"
-fi
-SUMO_BIN="/home/aashiq/.local/src/sumo-1.22.0/bin"
+# Set VEINS_EXAMPLE_DIR to the Veins example directory holding city.ini, and
+# SUMO_BIN to the directory containing the sumo binaries (defaults: PATH lookup).
+VEINS_DIR="${VEINS_EXAMPLE_DIR:-$PROJECT_DIR/omnetpp/veins/examples/veins}"
+SUMO_BIN="${SUMO_BIN:-$(dirname "$(command -v sumo)")}"
 LAUNCHD_BIN="$VEINS_DIR/../../bin/veins_launchd"
 
 export PATH="$SUMO_BIN:$PATH"
