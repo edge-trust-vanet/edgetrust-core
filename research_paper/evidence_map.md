@@ -74,5 +74,6 @@ Every table, figure and headline number in `EdgeTrust_VANET_IEEE_Access.tex` map
 | Table `tab:cross` | `edgetrust-ml/scripts/cross_dataset.py` | `edgetrust-ml/results/cross_dataset.json` |
 | EdgeTrust-Veins dataset, datasheet, manifest | `edgetrust-core/scripts/build_veins_dataset.py` | `edgetrust-core/dataset/manifest.json`, `dataset/DATASHEET.md` |
 | EdgeTrust-Veins training split, train-on-80/test-on-20 rows of `tab:simtrain`, size curve, LightGBM vs RF per attack | `edgetrust-ml/scripts/veins_dataset_eval.py` | `edgetrust-ml/results/veins_dataset_eval.json` |
-| Dataset size, SHA-256 in Data and Code Availability, simparams row | `edgetrust-core/scripts/build_veins_dataset.py` | `edgetrust-core/dataset/manifest.json` |
+| Dataset size, simparams row | `edgetrust-core/scripts/build_veins_dataset.py` | `edgetrust-core/dataset/manifest.json` |
 | Shuffled-label 0.17% F1 (train split → eval runs), beacon-interval AUC 70.9% | `edgetrust-core/scripts/veins_dataset_leakage.py` | `edgetrust-core/dataset/leakage_check.json` |
+| Head-to-head benchmark of re-implemented baselines (tab:sota_numerical_comp) | `edgetrust-ml/scripts/baselines.py` | `edgetrust-ml/results/baselines.json` |
