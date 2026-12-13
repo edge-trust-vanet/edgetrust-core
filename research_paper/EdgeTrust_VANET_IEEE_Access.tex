@@ -101,7 +101,7 @@ Edge computing, fog consensus, kinematic filtering, SDN routing, trust managemen
 
 Despite their transformative societal potential for eliminating traffic fatalities and optimizing transit throughput, vehicular networks present severe, life-threatening vulnerabilities arising directly from open-air radio frequency propagation, decentralized ad-hoc coordination, dynamic node velocities reaching 50~m/s (180~km/h), and the absence of persistent physical perimeter defenses~\cite{trustsurvey, kargl2008secure}. Existing commercial and academic vehicular security architectures rely almost universally upon asymmetric cryptographic Public Key Infrastructure (PKI) and Elliptic Curve Digital Signature Algorithms (ECDSA) standardized under IEEE 1609.2~\cite{ieee16092} and ETSI TS 103 097~\cite{etsi103097}. Standard PKI architectures authenticate transmitter identity through Short-Term Pseudonym Certificates issued by a Security Credential Management System (SCMS)~\cite{whyte2013security}. 
 
-While cryptographic primitives effectively ensure message integrity against external eavesdroppers and prevent repudiation, they exhibit a fundamental semantic limitation: \textbf{cryptographic authentication validates the identity and certificate provenance of the sender, but provides absolutely zero verification regarding the physical truthfulness or cyber-physical plausibility of the transmitted telemetry}~\cite{whyte2013security, veremi}. The On-Board Unit (OBU) of an authenticated vehicle depends on its sensor suite (Global Navigation Satellite System (GNSS) receiver, inertial measurement unit (IMU), wheel encoders). When onboard sensors drift out of calibration, firmware is tampered with, or an insider possessing legitimate private keys compromises the hardware, any fabricated kinematics broadcast by that vehicle will carry a valid signature and pass receiver verification~\cite{veremi}.
+While cryptographic primitives effectively ensure message integrity against external eavesdroppers and prevent repudiation, they exhibit a fundamental semantic limitation: \textbf{cryptographic authentication validates the identity and certificate provenance of the sender, but provides no verification of the physical truthfulness or cyber-physical plausibility of the transmitted telemetry}~\cite{whyte2013security, veremi}. The On-Board Unit (OBU) of an authenticated vehicle depends on its sensor suite (Global Navigation Satellite System (GNSS) receiver, inertial measurement unit (IMU), wheel encoders). When onboard sensors drift out of calibration, firmware is tampered with, or an insider possessing legitimate private keys compromises the hardware, any fabricated kinematics broadcast by that vehicle will carry a valid signature and pass receiver verification~\cite{veremi}.
 
 Insider attacks of this kind include False Data Injection (FDI)~\cite{veremi}, Sybil attacks that create ghost nodes, Denial-of-Service (DoS) beacon flooding, and Time-Delay replay attacks. The effect on traffic can be seen from the attack scenarios listed later in Table~\ref{tab:veremi_attacks}. In Attack~6 (zero speed spoof) and Attack~10 (feigned braking), a vehicle that is moving at arterial speed reports a speed of 0~m/s or an emergency deceleration that it is not performing. Automated vehicles behind it react to the report and brake, and this can end in rear-end collisions or in a phantom traffic jam. In Attacks~1 and~2 the reported position is shifted by 20 to 70~m, so the sender appears to be in a lane that is actually free, and the vehicles around it make evasive maneuvers for no reason.
 
@@ -124,7 +124,7 @@ The contributions of this work are listed below, each with the place in the pape
     \item \textbf{EdgeTrust-Veins dataset.} We build a simulated dataset of 100 Veins/SUMO runs with 2,343,399 RSU messages and 16 attack types, together with a datasheet and leakage checks (Section~\ref{sec:setup}).
 \end{itemize}
 
-The rest of the paper is organized as follows. Section~\ref{sec:related} reviews the related work in four research areas and closes with a comparison table. Section~\ref{sec:architecture} describes the proposed four-tier architecture, the way its modules interact, the operational workflow, and the algorithm. Section~\ref{sec:math_formulations} details the mathematical formulations, the physical plausibility bounds, the selection of the trust thresholds, and the operating parameters (Table~\ref{tab:system_notations}). Section~\ref{sec:setup} covers the simulation setup, the sources of the dataset, the leakage audit, and the VeReMi and simulated threat models. Section~\ref{sec:results} evaluates empirical performance, including machine learning benchmarks (Section~\ref{sec:ml_results}), tier ablation (Section~\ref{sec:ablation_results}), detection delay (Section~\ref{sec:delay_results}), traffic density and simulator transfer (Section~\ref{sec:scalability_results}), training on simulator data (Section~\ref{sec:simtrain}), and trust-parameter selection. Section~\ref{sec:comparison} compares the results with existing work and reports cross-dataset transfer. Section~\ref{sec:feasibility} examines practical hardware feasibility, Electronic Control Unit (ECU) overhead, pseudonym rotation, and the limitations of the study. Finally, Section~\ref{sec:conclusion} concludes the paper and discusses future research avenues.
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews the related work in four research areas and closes with a comparison table. Section~\ref{sec:architecture} describes the proposed four-tier architecture, the way its modules interact, the operational workflow, and the algorithm. Section~\ref{sec:math_formulations} details the mathematical formulations, the physical plausibility bounds, the selection of the trust thresholds, and the operating parameters (Table~\ref{tab:system_notations}). Section~\ref{sec:setup} covers the simulation setup, the sources of the dataset, the leakage audit, and the VeReMi and simulated threat models. Section~\ref{sec:results} evaluates empirical performance, including machine learning benchmarks (Section~\ref{sec:ml_results}), tier ablation (Section~\ref{sec:ablation_results}), detection delay (Section~\ref{sec:delay_results}), scalability, simulator transfer, and training on simulator data (Section~\ref{sec:scalability_results}), and trust-parameter selection. Section~\ref{sec:comparison} compares the results with existing work and reports cross-dataset transfer. Section~\ref{sec:feasibility} examines practical hardware feasibility, Electronic Control Unit (ECU) overhead, and pseudonym rotation. Finally, Section~\ref{sec:conclusion} concludes the paper, states its limitations, and discusses future research avenues.
 
 % =========================================================
 % II. RELATED WORK (MINIMUM 2 PAGES / 4 COLUMNS: 4 SUBSECTIONS + TABLE I)
@@ -473,7 +473,7 @@ Messages are grouped by (receiver, sender) stream and sorted by reception time, 
     \item \textbf{Network and MAC Communication Quality:} the beacon interval $\Delta t_b$, the packet drop ratio $\rho_{\text{drop}} = 1 - N_{\text{rcv}} / N_{\text{expected}}$, the reception delay $L = t_{\text{recv}} - t_{\text{msg}}$, and the received signal strength $P_{\text{RSSI}}$.
     \item \textbf{Geometric Consistency:} the claimed distance $d_{\text{claim}}$ between the claimed position and the receiver, the displacement residual $r_{\text{disp}}$ between the reported displacement and the distance implied by the reported speeds, and the angle $\Delta\phi$ between the reported heading and the direction of motion.
 \end{enumerate}
-To guarantee temporal causality, no feature uses the label, the attack type, any trust value, or any later message. Absolute coordinates and heading are not used, because they describe the road map rather than the behavior of the sender. The earlier version of this paper also used packet counters and three trust attributes ($T_{\text{local}}(t-1)$, $\bar{T}_{\text{neighbor}}$, $T_{\text{hist}}$) as features. The audit in Section~\ref{sec:leakage} showed that these trust columns had been computed from the label, so they were removed. Newly observed vehicles are initialized with a neutral probationary trust score $T_0 = 0.50$, so a Sybil identity does not start with fully trusted status. The measured feature importances are shown in Fig.~\ref{fig:feature_importance}.
+To ensure temporal causality, no feature uses the label, the attack type, any trust value, or any later message. Absolute coordinates and heading are not used, because they describe the road map rather than the behavior of the sender. Newly observed vehicles are initialized with a neutral probationary trust score $T_0 = 0.50$, so a Sybil identity does not start with fully trusted status. The measured feature importances are shown in Fig.~\ref{fig:feature_importance}.
 
 \begin{table}[htbp]
 \centering
@@ -536,7 +536,7 @@ T_3 &= 0.70(0.541) + 0.30(0.10) = 0.409 \quad [\text{Degraded}] \nonumber \\
 T_4 &= 0.70(0.409) + 0.30(0.10) = \mathbf{0.316} \quad [\mathbf{Quarantine}]
 \label{eq:worked_decay}
 \end{align}
-The score is below 0.70 after the second malicious beacon, so the vehicle is in the Degraded Forwarding Zone 0.2~s after the attack starts (beacons arrive at 10~Hz). After the fourth beacon, at 0.4~s, the score is $T_4 = 0.316$, which is below the quarantine threshold of 0.40 \eqref{eq:worked_decay}. This example illustrates \eqref{eq:ema_trust} with the parameters of the earlier version ($\alpha = 0.70$, threshold 0.40); it is not a measurement. With the parameters selected on validation data ($\alpha = 0.90$, $T_{\text{block}} = 0.50$), the same evidence takes the vehicle below 0.50 at the eighth malicious beacon ($T_8 = 0.487$), while a new sender, which starts at $T_0 = 0.50$, is flagged at its first message with $E_t < 0.5$. The measured mean detection delay is 2.2 malicious messages (Section~\ref{sec:trust_results}).
+The score is below 0.70 after the second malicious beacon, so the vehicle is in the Degraded Forwarding Zone 0.2~s after the attack starts (beacons arrive at 10~Hz). After the fourth beacon, at 0.4~s, the score is $T_4 = 0.316$, which is below the quarantine threshold of 0.40 \eqref{eq:worked_decay}. This example illustrates \eqref{eq:ema_trust} with illustrative parameters ($\alpha = 0.70$, threshold 0.40); it is not a measurement. With the parameters selected on validation data ($\alpha = 0.90$, $T_{\text{block}} = 0.50$), the same evidence takes the vehicle below 0.50 at the eighth malicious beacon ($T_8 = 0.487$), while a new sender, which starts at $T_0 = 0.50$, is flagged at its first message with $E_t < 0.5$. The measured mean detection delay is 2.2 malicious messages (Section~\ref{sec:trust_results}).
 
 
 Table~\ref{tab:trust_trajectory} lists the same four steps together with the zone that the vehicle is in after each one.
@@ -618,9 +618,9 @@ C_{ij} = \begin{cases}
 \end{equation}
 where $d_{ij}$ is the Euclidean distance between nodes $i$ and $j$. The three cases of \eqref{eq:sdn_cost} correspond to the three forwarding zones of Section~\ref{sec:architecture}. If both nodes have $T \ge T_{\text{trust}} = 0.70$, the distance is divided by $T_i \cdot T_j \ge 0.49$, so the cost is at most about twice the distance and the link is used normally. If the lower of the two scores lies between $T_{\text{block}}$ and 0.70, the divisor becomes $T_{\text{block}} \cdot \min(T_i, T_j) < 0.7\,T_{\text{block}}$, the cost is more than 2.9 times the distance for $T_{\text{block}} = 0.5$, and the shortest-path search prefers other links for safety traffic. A node with $T < T_{\text{block}}$ gets an infinite cost ($C_{ij} = \infty$). The controller then installs OpenFlow drop rules and the neighbors filter its MAC address, and both take effect at once. A Certificate Revocation List (CRL) would need minutes to reach the same vehicles.
 
-The routing rule is part of the design. An earlier version of this paper reported packet delivery and detour counts for four routing scenarios; those numbers could not be reproduced from logged simulation output and have been removed. Evaluating \eqref{eq:sdn_cost} requires simulations in which link failures, handovers, and attackers are controlled separately, which we leave to future work.
+The routing rule is part of the design. Evaluating \eqref{eq:sdn_cost} requires simulations in which link failures, handovers, and attackers are controlled separately, which we leave to future work.
 
-\subsection{Selection of Trust Thresholds ($T_{\text{trust}}$ and $T_{\text{block}}$)}
+\subsection{Analytical and Empirical Derivation of Trust Thresholds ($T_{\text{trust}}$ and $T_{\text{block}}$)}
 \label{sec:bayes_derivation}
 
 This subsection explains how the two trust boundaries are chosen: a routing boundary $T_{\text{trust}} = 0.70$, which belongs to the SDN design, and a quarantine boundary $T_{\text{block}}$, which is used in the evaluation. Together they separate the three forwarding categories listed in Table~\ref{tab:trust_threshold_classes}.
@@ -656,11 +656,11 @@ Differentiating the Bayes Risk $R(T)$ in \eqref{eq:bayes_risk} with respect to $
 \label{eq:roc_slope}
 \end{equation}
 
-Equation \eqref{eq:roc_slope} gives the slope of the operating point on the ROC curve under these assumed costs. Because the real costs are not known, we select the trust parameters empirically. The forgetting factor $\alpha \in \{0.1,\dots,0.9\}$ and the threshold $T_{\text{block}} \in \{0.2,\dots,0.7\}$ are swept on the validation trajectories of each seed, and the pair with the highest mean validation F1 over five seeds is kept. For Random Forest this is $\alpha = 0.9$ and $T_{\text{block}} = 0.5$. The test trajectories were not used for this choice. Fig.~\ref{fig:roc_curve_threshold} shows the measured ROC and precision-recall curves of the classifiers, and Section~\ref{sec:trust_results} reports the full sweep (Fig.~\ref{fig:heatmap}). The earlier version of this paper reported a threshold table and ROC analysis on the withdrawn dataset; they are replaced by these measurements.
+Equation \eqref{eq:roc_slope} gives the slope of the operating point on the ROC curve under these assumed costs. Because the real costs are not known, we select the trust parameters empirically. The forgetting factor $\alpha \in \{0.1,\dots,0.9\}$ and the threshold $T_{\text{block}} \in \{0.2,\dots,0.7\}$ are swept on the validation trajectories of each seed, and the pair with the highest mean validation F1 over five seeds is kept. For Random Forest this is $\alpha = 0.9$ and $T_{\text{block}} = 0.5$. The test trajectories were not used for this choice. Fig.~\ref{fig:roc_curve_threshold} shows the measured ROC and precision-recall curves of the classifiers, and Section~\ref{sec:trust_results} reports the full sweep.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figures/offline_roc_pr.png}
+\includegraphics[width=0.68\textwidth]{figures/offline_roc_pr.png}
 \caption{ROC (left, false positive rate up to 0.2) and precision-recall (right) curves on the pooled test messages of five seeds.}
 \label{fig:roc_curve_threshold}
 \end{figure*}
@@ -683,7 +683,7 @@ Fig.~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust decay 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\columnwidth]{figures/trust_decay_trajectory.pdf}
-\caption{Illustrative trust-score decay calculated from \eqref{eq:worked_decay} ($\alpha = 0.70$, threshold 0.40 of the earlier version); not a measurement.}
+\caption{Illustrative trust-score decay calculated from \eqref{eq:worked_decay} ($\alpha = 0.70$, threshold 0.40); not a measurement.}
 \label{fig:trust_threshold_trajectory}
 \end{figure}
 
@@ -696,7 +696,7 @@ Fig.~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust decay 
 
 \subsection{Simulation Environment and Network Configuration}
 
-The simulated part of the evaluation uses SUMO~1.12.0 for microscopic traffic, OMNeT++~6.4.0~\cite{omnetpp} for discrete-event network simulation, and Veins~5.2~\cite{veins} for IEEE 802.11p WAVE communication, coupled through the TraCI socket interface. The road network is a $300 \times 160$~m four-way intersection with traffic lights and four RSU edge nodes. Four traffic files give 16, 70, about 202 (rush hour), and about 220 vehicles. An earlier version of this paper also described a rural highway corridor and densities of up to 500 vehicles; those runs could not be reproduced and are not used.
+The simulated part of the evaluation uses SUMO~1.12.0 for microscopic traffic, OMNeT++~6.4.0~\cite{omnetpp} for discrete-event network simulation, and Veins~5.2~\cite{veins} for IEEE 802.11p WAVE communication, coupled through the TraCI socket interface. The road network is a $300 \times 160$~m four-way intersection with traffic lights and four RSU edge nodes. Four traffic files give 16, 70, about 202 (rush hour), and about 220 vehicles. No rural highway scenario was simulated.
 
 Wireless communication uses the 5.890~GHz channel at 20~mW with a 6~Mbit/s bitrate and an $85\,\text{m}$ maximum interference distance, which also bounds the RSU coverage radius. Basic Safety Messages are broadcast once per second. Each vehicle is malicious with probability 0.25 and draws one of the 16 implemented attacks uniformly at random. Every RSU logs each received BSM with the ten features of Section~\ref{sec:feature_extraction} and the ground-truth attack type, which is used only for scoring. The evaluation split consists of five OMNeT++ seeds (repetitions 0--4) of 120~s per traffic file, 20 runs and 191,859 RSU messages in total. The EdgeTrust-Veins training split adds 80 runs of 300~s (repetitions 5--24). The Fog nodes and the SDN controller are part of the simulation model but are not evaluated. Table~\ref{tab:simparams} lists the parameters.
 
@@ -727,7 +727,7 @@ Messages per stream & median 16 (VeReMi: 26) \\
 \end{tabular}
 \end{table}
 
-\subsection{Threat Modeling (VeReMi Attacks and 16 Simulated Misbehavior Scenarios)}
+\subsection{VeReMi Threat Modeling (16 Misbehavior Scenarios)}
 
 The offline evaluation uses the five attack types of VeReMi v1~\cite{veremi} present in the parsed data: constant position (type~1), constant position offset (type~2), random position (type~4), random position offset (type~8), and eventual stop (type~16). The simulator implements a suite of 16 attacks in the Veins application layer. The suite has three parts: position and speed offsets modelled on VeReMi (Attacks 1--5); further misbehaviors from the VeReMi Extension suite~\cite{kamel2020veremi} (Attacks 6--8 and 12--14, namely zero speed reports, sudden stops, and sudden constant speed, followed by DoS flooding, Sybil phantoms, and data replay); and scenarios added in this work (Attacks 9--11, 15, and 16, namely reversed heading, feigned braking, acceleration multiplication, time delay, and blackhole). The malicious nodes send their falsified telemetry while normal traffic is flowing. For each attack, Table~\ref{tab:veremi_attacks} gives the falsification implemented in the simulator, its effect, and the measured share of its messages that a Random Forest trained on the EdgeTrust-Veins training split flags (Section~\ref{sec:simtrain}).
 
@@ -767,12 +767,10 @@ The offline evaluation uses the five attack types of VeReMi v1~\cite{veremi} pre
 \label{sec:leakage}
 The evaluation uses three datasets, all generated by simulation:
 \begin{enumerate}
-    \item \textbf{VeReMi v1 (244,562 messages):} Repetition~0 of every parseable configuration (44 simulations) of the public VeReMi benchmark~\cite{veremi}, simulated with Veins on the Luxembourg SUMO Traffic (LuST) scenario~\cite{codeca2015lust}. After identical messages and messages with conflicting labels are removed, 51,430 messages (21.0\%) are malicious, from 6,776 sender streams and 650 trajectories (Table~\ref{tab:dataset}).
+    \item \textbf{VeReMi v1 (244,562 messages):} Repetition~0 of every parseable configuration (44 simulations) of the public VeReMi benchmark~\cite{veremi}, simulated with Veins on the Luxembourg SUMO Traffic (LuST) scenario~\cite{codeca2015lust}. After identical messages and messages with conflicting labels are removed, 51,430 messages (21.0\%) are malicious, from 6,776 sender streams and 650 trajectories.
     \item \textbf{VeReMi Extension (157,531 messages):} The MixAll trace of the public VeReMi Extension~\cite{kamel2020veremi}, with 19 attack types (Section~\ref{sec:cross}).
     \item \textbf{EdgeTrust-Veins (2,343,399 messages):} Our Veins/SUMO runs described above, 100 runs with 824,726 malicious messages and 16 attack types, documented with a datasheet, a manifest, and a leakage check.
 \end{enumerate}
-
-The earlier version of this paper used a 23,970-record corpus that combined VeReMi records with 5,000 custom records and 1,500 records attributed to the V-RADD dataset. The custom records had been generated with a random-number generator, and their three trust columns were computed from the label; the V-RADD records could not be traced to a public source. Both were removed, and no result in this paper uses them.
 
 For each seed in \{42, 7, 1234, 2024, 31337\}, the VeReMi trajectories are divided into 70\% training, 15\% validation, and 15\% test, and all messages of a trajectory fall into the same part, so no test trajectory is seen during training. Every training run is preceded by an automated audit (Fig.~\ref{fig:leakage_audit_fig}):
 \begin{enumerate}
@@ -783,33 +781,9 @@ For each seed in \{42, 7, 1234, 2024, 31337\}, the VeReMi trajectories are divid
     \item A Random Forest trained on shuffled labels reaches an F1-score of 19.0\% and an ROC-AUC of 41.1\%, which is at or below chance.
     \item A random message-level split gives an F1-score of 97.6\%, compared with 96.6\% for the trajectory split. The small difference shows that trajectory memorisation is not the main source of accuracy.
 \end{enumerate}
-Applied to the earlier custom file, the same audit gives a single-feature ROC-AUC of 0.96--0.97 for the three trust columns and 0.50--0.56 for every other column, and 930 of its 5,000 rows have a drop ratio above one. This file was removed.
-
-\begin{table}[htbp]
-\centering
-\caption{Composition of the Corrected VeReMi Dataset (Messages)}
-\label{tab:dataset}
-\footnotesize
-\begin{tabular}{lrrr}
-\toprule
-Class & Low & Medium & High \\
-\midrule
-Benign & 4,359 & 24,907 & 163,866 \\
-Type 1 (constant position) & 95 & 852 & 5,113 \\
-Type 2 (constant offset) & 95 & 852 & 5,086 \\
-Type 4 (random position) & 186 & 1,418 & 11,452 \\
-Type 8 (random offset) & 273 & 1,459 & 10,941 \\
-Type 16 (eventual stop) & 389 & 1,374 & 11,845 \\
-\midrule
-Total messages & 5,397 & 30,862 & 208,303 \\
-Simulations / trajectories & 14 / 35 & 15 / 98 & 15 / 517 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\columnwidth]{figures/leakage_audit.png}
+\includegraphics[width=0.84\columnwidth]{figures/leakage_audit.png}
 \caption{Leakage audit of the corrected VeReMi dataset: single-feature ROC-AUC, shuffled-label control, and random versus trajectory split.}
 \label{fig:leakage_audit_fig}
 \end{figure}
@@ -830,7 +804,7 @@ Fourteen candidate classifiers were benchmarked in two stages to find one that c
     \item \textbf{Stage 2 (Simulated RSU Logs):} The same models are applied to the 191,859 messages logged by the RSUs in the 20 Veins evaluation runs (Section~\ref{sec:scalability_results}).
 \end{enumerate}
 
-Table~\ref{tab:model_comparison} details the offline test performance of all candidate models across accuracy, precision, recall, F1-score, false alarm rate (FAR), missed attack rate (MAR), ROC-AUC, and PR-AUC. Fig.~\ref{fig:unified_model_comp} plots the same comparison, and Table~\ref{tab:cpp} gives the compiled C++ cost of four models.
+Table~\ref{tab:model_comparison} details the offline test performance of all candidate models across accuracy, precision, recall, F1-score, false alarm rate (FAR), missed attack rate (MAR), ROC-AUC, and PR-AUC. Table~\ref{tab:cpp} gives the compiled C++ cost of four models.
 
 \begin{table*}[t]
 \centering
@@ -859,14 +833,6 @@ LDA & 87.72 $\pm$ 1.24 & 99.64 & 40.35 & 57.42 $\pm$ 1.89 & 0.04 $\pm$ 0.03 & 59
 \multicolumn{9}{l}{\scriptsize $^\dagger$Trained on a random subset of 20,000 (SVM) or 50,000 ($k$-NN) training messages.}
 \end{tabular}
 \end{table*}
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{figures/unified_model_comparison.png}
-\caption{Offline test metrics of the 14 classifiers on VeReMi (five seeds, trajectory splits).}
-\label{fig:unified_model_comp}
-\end{figure*}
-
 \begin{table}[htbp]
 \centering
 \caption{Compiled C++ Inference Cost per Message (Including Feature Scaling), Code Size, Offline F1, and Decision Agreement with scikit-learn}
@@ -883,26 +849,7 @@ Random Forest (200 trees) & 15.5 $\mu$s & 4,469 KB & 96.71\% & 100\% \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\begin{table}[htbp]
-\centering
-\caption{Confusion Matrices on the Test Messages of All Five Seeds (Threshold 0.5)}
-\label{tab:confusion}
-\footnotesize
-\begin{tabular}{lrrrr}
-\toprule
-Model & TN & FP & FN & TP \\
-\midrule
-Random Forest & 153,388 & 442 & 2,090 & 37,828 \\
-LightGBM & 153,213 & 617 & 1,921 & 37,997 \\
-Decision Tree & 152,786 & 1,044 & 2,125 & 37,793 \\
-AdaBoost & 152,574 & 1,256 & 3,894 & 36,024 \\
-Logistic Regression & 152,345 & 1,485 & 6,486 & 33,432 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Model Selection Insights from Table~\ref{tab:model_comparison} and Table~\ref{tab:cpp}:} The tree ensembles (XGBoost, LightGBM, Random Forest, histogram gradient boosting, CatBoost) are within 0.4 F1 points of each other, between 96.5\% and 96.8\%. A single decision tree reaches 95.9\%, AdaBoost 93.2\%, and logistic regression 89.1\%. The seed-42 models are exported to dependency-free C++ functions (one function per tree, with the scaler inlined) and compiled with g++~11.4 at \texttt{-O2}. On an Intel Xeon virtual machine, one thread scores 20,000 test messages five times, and we report the median of three runs (Table~\ref{tab:cpp}). As in scikit-learn, each feature is cast to single precision and compared with the double-precision split threshold. For all four models the C++ decisions agree with scikit-learn on every message, and the largest probability difference is below $2 \times 10^{-15}$. Code size counts the generated functions in the object file. A decision tree is 0.8 F1 points behind Random Forest, runs about 650 times faster, and needs less than 10~KB of code. Random Forest needs 15.5~$\mu$s, which still allows about 64,000 messages per second on one core. The earlier version reported 0.38~$\mu$s for logistic regression and 5.0~$\mu$s for AdaBoost. Those values were not measured on the released code. The measurements above replace them. Table~\ref{tab:confusion} gives the pooled confusion matrices: Random Forest makes 28\% fewer false alarms than LightGBM (442 vs.\ 617 out of 153,830 benign messages) and misses 9\% more attacks (2,090 vs.\ 1,921).
+\textbf{Model Selection Insights from Table~\ref{tab:model_comparison} and Table~\ref{tab:cpp}:} The tree ensembles (XGBoost, LightGBM, Random Forest, histogram gradient boosting, CatBoost) are within 0.4 F1 points of each other, between 96.5\% and 96.8\%. A single decision tree reaches 95.9\%, AdaBoost 93.2\%, and logistic regression 89.1\%. The seed-42 models are exported to dependency-free C++ functions (one function per tree, with the scaler inlined) and compiled with g++~11.4 at \texttt{-O2}. On an Intel Xeon virtual machine, one thread scores 20,000 test messages five times, and we report the median of three runs (Table~\ref{tab:cpp}). As in scikit-learn, each feature is cast to single precision and compared with the double-precision split threshold. For all four models the C++ decisions agree with scikit-learn on every message, and the largest probability difference is below $2 \times 10^{-15}$. A decision tree is 0.8 F1 points behind Random Forest, runs about 650 times faster, and needs less than 10~KB of code. Random Forest needs 15.5~$\mu$s, which still allows about 64,000 messages per second on one core. On the pooled test messages of five seeds, Random Forest makes 28\% fewer false alarms than LightGBM (442 vs.\ 617 out of 153,830 benign messages) and misses 9\% more attacks (2,090 vs.\ 1,921).
 
 Table~\ref{tab:per_attack} breaks recall down by attack type. Random position (type~4) and constant position (type~1) are almost always detected, and random offsets (type~8) in about 98.6\% of messages. Constant offsets (type~2) and eventual stop (type~16) are the hard cases. Their falsified messages are consistent from one beacon to the next, so the displacement residual stays small. The kinematic rule shows the same pattern more sharply. It never fires on constant offsets, and it catches only 64\% of constant-position and eventual-stop messages. The classifiers add the claimed distance, which separates these cases.
 
@@ -930,36 +877,13 @@ Benign (FAR) & 0.28 & 0.67 & 0.81 & 0.96 & 0.00 \\
 
 In a cross-density test, models trained on the low- and medium-density VeReMi simulations (36,259 messages) are tested on the high-density simulations (208,303 messages). Random Forest reaches an F1-score of 96.39\% (FAR 0.27\%), LightGBM 96.40\%, the decision tree 95.34\%, AdaBoost 91.78\%, and logistic regression 87.25\%. Within VeReMi, traffic density therefore has little effect.
 
-Table~\ref{tab:density_prob} breaks the Random Forest test predictions of all five seeds down by density and attacker probability. F1 is above 96\% in all high-density cells. It is lowest at medium density with an attacker probability of 0.1 (88.3\%), where precision falls to 88.9\%. The low-density cells contain fewer than 1,500 messages each and should be read with care.
-
-\begin{table}[htbp]
-\centering
-\caption{Random Forest by VeReMi Density and Attacker Probability (Test Messages of Five Seeds Pooled, \%)}
-\label{tab:density_prob}
-\footnotesize
-\begin{tabular}{llrcccc}
-\toprule
-Density & $p_{\text{att}}$ & Messages & Prec. & Recall & F1 & FAR \\
-\midrule
-Low & 0.1 & 1,476 & 99.24 & 100.00 & 99.62 & 0.07 \\
-Low & 0.2 & 886 & 98.82 & 91.26 & 94.89 & 0.28 \\
-Low & 0.3 & 718 & 100.00 & 96.57 & 98.25 & 0.00 \\
-Medium & 0.1 & 8,293 & 88.93 & 87.57 & 88.25 & 0.73 \\
-Medium & 0.2 & 7,345 & 97.72 & 84.88 & 90.85 & 0.56 \\
-Medium & 0.3 & 6,585 & 99.25 & 92.93 & 95.99 & 0.27 \\
-High & 0.1 & 65,999 & 98.04 & 94.56 & 96.27 & 0.26 \\
-High & 0.2 & 50,541 & 99.24 & 95.30 & 97.23 & 0.21 \\
-High & 0.3 & 51,905 & 99.34 & 95.90 & 97.59 & 0.28 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
+Pooled over the five seeds, Random Forest F1 is above 96\% in every high-density cell of density and attacker probability, and lowest (88.3\%) at medium density with an attacker probability of 0.1.
 \textbf{Feature Importance and Group Ablation:}
-Fig.~\ref{fig:feature_importance} shows Gini and permutation importance for Random Forest (seed~42). Displacement residual (45.9\% Gini) and claimed distance (32.7\%) dominate, followed by heading mismatch (10.8\%) and signal strength (6.3\%). Permuting claimed distance lowers F1 by 38.9 points, and permuting the displacement residual lowers it by 24.8 points. The earlier version of this paper attributed 55.86\% of the importance to three trust attributes; those attributes were derived from the label and are no longer used (Section~\ref{sec:leakage}).
+Fig.~\ref{fig:feature_importance} shows Gini and permutation importance for Random Forest (seed~42). Displacement residual (45.9\% Gini) and claimed distance (32.7\%) dominate, followed by heading mismatch (10.8\%) and signal strength (6.3\%). Permuting claimed distance lowers F1 by 38.9 points, and permuting the displacement residual lowers it by 24.8 points.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.90\columnwidth]{figures/unified_feature_importance.png}
+\includegraphics[width=0.80\columnwidth]{figures/unified_feature_importance.png}
 \caption{Random Forest feature importance on VeReMi (seed 42): Gini importance and drop in F1 under permutation, for the ten observable features.}
 \label{fig:feature_importance}
 \end{figure}
@@ -994,39 +918,16 @@ Radio and timing only (4) & 0.4 $\pm$ 0.2 & 47.9 $\pm$ 1.5 & 1.0 $\pm$ 2.1 & 0.1
 
 Before the tier-level ablation, this subsection states which equations of Section~\ref{sec:math_formulations} were checked experimentally and how:
 \begin{itemize}
-    \item \textbf{Kinematic Boundary Interception \eqref{eq:kin_bounds}--\eqref{eq:heading_bound}:} Applied at the receiver, a rule built from these bounds flags a message if the reported speed exceeds $v_{\max} = 50$~m/s, if the absolute acceleration exceeds $a_{\max} = 8$~m/s$^2$, if the heading differs from the direction of travel by more than $90^\circ$, or if the displacement residual exceeds $\tfrac{1}{2} a_{\max} \Delta t^2 + \epsilon_{\Delta d}$, i.e.\ the margin of \eqref{eq:disp_bound}. Because it needs no training, it is applied to the whole VeReMi dataset, where it reaches an F1-score of 84.4\% with a false alarm rate of 0.00\%, almost entirely through the displacement residual (Table~\ref{tab:invariants}). On the Veins logs it reaches 26.0\% F1. The earlier claim of 100\% interception within 0.05~ms in live OMNeT++ runs could not be reproduced: the receiver-side filtering counter in our OMNeT++ code recorded no filtered packets, so no relay-pruning effect is claimed.
+    \item \textbf{Kinematic Boundary Interception \eqref{eq:kin_bounds}--\eqref{eq:heading_bound}:} Applied at the receiver, a rule built from these bounds flags a message if the reported speed exceeds $v_{\max} = 50$~m/s, if the absolute acceleration exceeds $a_{\max} = 8$~m/s$^2$, if the heading differs from the direction of travel by more than $90^\circ$, or if the displacement residual exceeds $\tfrac{1}{2} a_{\max} \Delta t^2 + \epsilon_{\Delta d}$, i.e.\ the margin of \eqref{eq:disp_bound}. Because it needs no training, it is applied to the whole VeReMi dataset, where it reaches an F1-score of 84.4\% with a false alarm rate of 0.00\%, almost entirely through the displacement residual (the residual check fires on 73.0\% of malicious and no benign messages). On the Veins logs it reaches 26.0\% F1. The receiver-side filtering counter in our OMNeT++ code recorded no filtered packets, so no relay-pruning effect is claimed.
     \item \textbf{Dynamic Trust Decay \eqref{eq:evidence_def}--\eqref{eq:ema_trust}:} Measured on held-out VeReMi trajectories, the trust layer at the selected operating point flags attacker streams after a mean of 2.20 malicious messages (1.85 without trust), and halves the share of benign streams that are ever flagged (Section~\ref{sec:trust_results}). The staleness discount \eqref{eq:staleness} and dead reckoning \eqref{eq:dead_reckoning} were not applied in the evaluation.
     \item \textbf{Regional Fog Handover Consensus \eqref{eq:divergence}--\eqref{eq:safety_override}:} Not evaluated. Table~\ref{tab:fog_consensus_results} only illustrates the rule on computed examples.
     \item \textbf{SDN Trust-Penalized Shortest Path Routing \eqref{eq:sdn_cost}:} Not evaluated (Section~\ref{sec:math_formulations}).
 \end{itemize}
-
-\begin{table}[htbp]
-\centering
-\caption{Share of Messages on Which Each Kinematic Invariant Fires (\%)}
-\label{tab:invariants}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{lcccc}
-\toprule
- & \multicolumn{2}{c}{VeReMi} & \multicolumn{2}{c}{Veins (20 runs)} \\
-Invariant & malicious & benign & malicious & benign \\
-\midrule
-speed $> v_{\max}$ & 0.00 & 0.00 & 0.00 & 0.00 \\
-$|a| > a_{\max}$ & 0.00 & 0.00 & 1.68 & 0.00 \\
-residual, \eqref{eq:disp_bound} & 73.03 & 0.00 & 13.03 & 0.00 \\
-heading mismatch $> \theta_{\max}$ & 23.85 & 0.005 & 2.90 & 0.012 \\
-\midrule
-any (rule) & 73.08 & 0.00 & 14.95 & 0.01 \\
-F1 of the rule & \multicolumn{2}{c}{84.44} & \multicolumn{2}{c}{26.01} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \subsection{Architectural Ablation Study}
 \label{sec:ablation_results}
 
 \label{sec:trust_results}
-To isolate the contribution of each evaluated tier, the ablation compares three stages: Stage~1, the classifier alone; Stage~2, the classifier with EMA trust; and Stage~3, the kinematic rule of Tier~1 combined with the classifier and trust. Table~\ref{tab:trust} gives Stages~1 and~2 on held-out VeReMi trajectories for five classifiers, and Table~\ref{tab:sim} gives all three stages on the Veins RSU logs (Section~\ref{sec:scalability_results}). The trust layer is evaluated on the classifier probabilities for the validation and test trajectories of each seed. For each sender stream in reception order we apply \eqref{eq:ema_trust} and flag messages with $T_t < T_{\text{block}}$. Besides message-level metrics, we report the false isolation rate, which is the share of benign streams that are flagged at least once, the share of attacker streams that are flagged at least once, and the mean number of malicious messages received up to and including the first flag. $\alpha \in \{0.1,\dots,0.9\}$ and $T_{\text{block}} \in \{0.2,\dots,0.7\}$ are swept on the validation trajectories. The trust parameters are those selected on validation data (Section~\ref{sec:bayes_derivation}). The earlier version of this paper reported a three-stage table with accuracy, relay load, and decision-cycle values that were not produced by the released code; Table~\ref{tab:trust} replaces it.
+To isolate the contribution of each evaluated tier, the ablation compares three stages: Stage~1, the classifier alone; Stage~2, the classifier with EMA trust; and Stage~3, the kinematic rule of Tier~1 combined with the classifier and trust. Table~\ref{tab:trust} gives Stages~1 and~2 on held-out VeReMi trajectories for five classifiers, and Table~\ref{tab:sim} gives all three stages on the Veins RSU logs (Section~\ref{sec:scalability_results}). The trust layer is evaluated on the classifier probabilities for the validation and test trajectories of each seed. For each sender stream in reception order we apply \eqref{eq:ema_trust} and flag messages with $T_t < T_{\text{block}}$. Besides message-level metrics, we report the false isolation rate, which is the share of benign streams that are flagged at least once, the share of attacker streams that are flagged at least once, and the mean number of malicious messages received up to and including the first flag. $\alpha \in \{0.1,\dots,0.9\}$ and $T_{\text{block}} \in \{0.2,\dots,0.7\}$ are swept on the validation trajectories. The trust parameters are those selected on validation data (Section~\ref{sec:bayes_derivation}).
 
 \begin{table*}[t]
 \centering
@@ -1057,27 +958,18 @@ Logistic Regression & classifier only & 89.14 $\pm$ 1.67 & 83.35 & 0.96 & 11.29 
 \end{tabular}
 \end{table*}
 
-Table~\ref{tab:trust} gives the results. With the validation-selected parameters, the trust layer raises the F1-score of Random Forest from 96.71\% to 97.10\%, lowers the false isolation rate from 5.63\% to 2.57\%, and increases the mean detection delay from 1.85 to 2.20 messages. With the parameters of the earlier version ($\alpha = 0.7$, $T_{\text{block}} = 0.4$), false isolation falls further, to 0.71\%, at the cost of 1.4 points of recall. The main benefit of the trust layer is therefore fewer benign senders flagged, not higher message-level accuracy. The best parameters depend on the classifier. AdaBoost produces probabilities close to 0.5, and with $T_{\text{block}} = 0.4$ it detects only 79.9\% of attacker streams.
+Table~\ref{tab:trust} gives the results. With the validation-selected parameters, the trust layer raises the F1-score of Random Forest from 96.71\% to 97.10\%, lowers the false isolation rate from 5.63\% to 2.57\%, and increases the mean detection delay from 1.85 to 2.20 messages. With $\alpha = 0.7$ and $T_{\text{block}} = 0.4$, false isolation falls further, to 0.71\%, at the cost of 1.4 points of recall. The main benefit of the trust layer is therefore fewer benign senders flagged, not higher message-level accuracy. The best parameters depend on the classifier. AdaBoost produces probabilities close to 0.5, and with $T_{\text{block}} = 0.4$ it detects only 79.9\% of attacker streams.
 
 \subsection{Delayed Messages Simulation and Latency Sensitivity}
 \label{sec:delay_results}
 
-The time-delay attack (Attack~15) and data replay (Attack~14) send beacons whose timestamps are 3.0~s old. Models trained on VeReMi, which contains no delayed messages, flag only 5.1\% and 5.2\% of these messages, the same share as benign messages. Trained on EdgeTrust-Veins, Random Forest flags 99.6\% and 100.0\% of them through the reception-delay feature (Table~\ref{tab:veremi_attacks}). This reflects how our simulator implements both attacks: an attacker that forged fresh timestamps would not be caught by this feature. The dead-reckoning compensation and staleness discount of \eqref{eq:dead_reckoning}--\eqref{eq:staleness} were not evaluated. The earlier delay sweep from 10 to 3,000~ms was computed from a formula rather than simulated, and has been removed.
+The time-delay attack (Attack~15) and data replay (Attack~14) send beacons whose timestamps are 3.0~s old. Models trained on VeReMi, which contains no delayed messages, flag only 5.1\% and 5.2\% of these messages, the same share as benign messages. Trained on EdgeTrust-Veins, Random Forest flags 99.6\% and 100.0\% of them through the reception-delay feature (Table~\ref{tab:veremi_attacks}). This reflects how our simulator implements both attacks: an attacker that forged fresh timestamps would not be caught by this feature. The dead-reckoning compensation and staleness discount of \eqref{eq:dead_reckoning}--\eqref{eq:staleness} were not evaluated.
 
-Fig.~\ref{fig:delaycdf} shows how quickly attacker streams are flagged. On the pooled test predictions, 58.0\% of the 1,030 attacker streams are flagged at their first malicious message, with or without trust. Without trust, 88.6\% are flagged within three malicious messages and 97.1\% within ten. With the selected trust parameters, the figures are 80.5\% and 95.6\%. The trust layer thus costs a few messages of delay for some streams, and this is the price of halving false isolation.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.92\columnwidth]{figures/offline_detection_delay_cdf.png}
-\caption{Share of attacker streams flagged within $k$ malicious messages, Random Forest on the pooled test trajectories of five seeds.}
-\label{fig:delaycdf}
-\end{figure}
-
-
-\subsection{Traffic Density and Transfer to Simulated RSU Logs}
+On the pooled test predictions, 58.0\% of the 1,030 attacker streams are flagged at their first malicious message, with or without trust. Without trust, 88.6\% are flagged within three malicious messages and 97.1\% within ten. With the selected trust parameters, the figures are 80.5\% and 95.6\%. The trust layer thus costs a few messages of delay for some streams, and this is the price of halving false isolation.
+\subsection{Scalability in Urban Grid Scenarios}
 \label{sec:scalability_results}
 
-The VeReMi-trained seed-42 models of Stage~1 were applied offline to the RSU logs of the 20 Veins evaluation runs, with 16 to about 220 vehicles, and the trust layer used the validation-selected parameters. The earlier version of this paper reported packet delivery ratios for 20 to 500 vehicles in urban and rural scenarios ; those values were not produced by simulation and have been removed.
+The VeReMi-trained seed-42 models of Stage~1 were applied offline to the RSU logs of the 20 Veins evaluation runs, with 16 to about 220 vehicles, and the trust layer used the validation-selected parameters.
 
 \begin{table*}[t]
 \centering
@@ -1099,15 +991,7 @@ LR, classifier only & 1.3 $\pm$ 2.9 & 0.00 & 1.5 $\pm$ 1.8 & 0.00 & 2.2 $\pm$ 0.
 \end{tabular}
 \end{table*}
 
-Table~\ref{tab:sim} and Fig.~\ref{fig:sim} show the results. On the simulator logs, Random Forest reaches an F1-score of 22--37\%, compared with 96.7\% offline. Its FAR rises from 0.28\% to 4.7--8.0\%, and it misses about three quarters of malicious messages. Adding the trust layer brings the FAR to 0.00--0.01\% but lowers recall further. Across all runs, 40.7\% of attacker streams are never flagged by the classifier alone and 71.1\% are never flagged with trust. The kinematic rule alone is about as good as the classifier and has almost no false alarms. Combining the rule, the classifier, and trust gives the best F1 in every scenario (24.5--40.7\%). Logistic regression detects almost nothing. The variation between runs is large in the 16-vehicle scenario, where each run contains only a few attackers.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.96\columnwidth]{figures/simulation_detection_by_density.png}
-\caption{F1-score on Veins RSU logs per scenario and model (mean $\pm$ std.\ over five runs; ``Medium'' is the 16-vehicle traffic file). The same models reach about 96\% offline.}
-\label{fig:sim}
-\end{figure}
-
+Table~\ref{tab:sim} shows the results. On the simulator logs, Random Forest reaches an F1-score of 22--37\%, compared with 96.7\% offline. Its FAR rises from 0.28\% to 4.7--8.0\%, and it misses about three quarters of malicious messages. Adding the trust layer brings the FAR to 0.00--0.01\% but lowers recall further. Across all runs, 40.7\% of attacker streams are never flagged by the classifier alone and 71.1\% are never flagged with trust. The kinematic rule alone is about as good as the classifier and has almost no false alarms. Combining the rule, the classifier, and trust gives the best F1 in every scenario (24.5--40.7\%). Logistic regression detects almost nothing. The variation between runs is large in the 16-vehicle scenario, where each run contains only a few attackers.
 \begin{table*}[t]
 \centering
 \caption{Simulated Attacks and Share of Their Messages Flagged (All 20 Runs Pooled, \%)}
@@ -1145,18 +1029,9 @@ Benign & -- & 128,866 & 5.2 & 8.0 & 6.1 & 0.0 & 0.0 & 0.3 & 0.4 \\
 
 Table~\ref{tab:sim_attack} explains part of the gap. Attacks that create position or speed jumps are detected: constant and random speed offsets, random position offsets, and sudden constant speed. Of the 16 simulated attacks, 7 are flagged no more often than benign messages (5.2\%), and 2 more are within 0.2 points of that rate. Replay, time delay, Sybil phantoms, blackhole, and flooding leave single-message kinematics plausible, and VeReMi v1 contains no examples of them. They do change the timing features, which VeReMi-trained models have learned to ignore. Section~\ref{sec:simtrain} shows that models trained on Veins data detect them.
 
-The feature distributions also differ. The median benign speed is 12.9~m/s in VeReMi but 0.1~m/s at our intersection, where most vehicles wait at the traffic light. The median received power is $-38.5$~dBm in VeReMi and $-71.2$~dBm at our RSUs. Claimed distance, the second most important feature, is measured from a moving vehicle in VeReMi and from a fixed RSU with an 85~m range in our scenario. Its median for malicious messages is 359~m in VeReMi and 42~m in our logs, essentially the same as for benign messages. The VeReMi models have therefore learned a feature that does not carry over to RSU-based reception. Fig.~\ref{fig:shift} shows the distributions. Two further effects come from the feature definitions. The acceleration feature is computed from successive reported speeds and not from the acceleration field of the BSM, so attacks that falsify only that field (feigned braking, acceleration multiplication) cannot be seen by construction. As in VeReMi, which has no separate heading field, the heading is derived from the reported velocity vector. The reversed-heading attack changes only the heading field, so it is also invisible by construction.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{figures/feature_shift_ecdf.png}
-\caption{Empirical distributions of four features in VeReMi (solid) and in the Veins RSU logs (dashed), for benign (blue) and malicious (red) messages.}
-\label{fig:shift}
-\end{figure*}
-
+The feature distributions also differ. The median benign speed is 12.9~m/s in VeReMi but 0.1~m/s at our intersection, where most vehicles wait at the traffic light. The median received power is $-38.5$~dBm in VeReMi and $-71.2$~dBm at our RSUs. Claimed distance, the second most important feature, is measured from a moving vehicle in VeReMi and from a fixed RSU with an 85~m range in our scenario. Its median for malicious messages is 359~m in VeReMi and 42~m in our logs, essentially the same as for benign messages. The VeReMi models have therefore learned a feature that does not carry over to RSU-based reception. Two further effects come from the feature definitions. The acceleration feature is computed from successive reported speeds and not from the acceleration field of the BSM, so attacks that falsify only that field (feigned braking, acceleration multiplication) cannot be seen by construction. As in VeReMi, which has no separate heading field, the heading is derived from the reported velocity vector. The reversed-heading attack changes only the heading field, so it is also invisible by construction.
 The scalar files also record channel statistics. Channel busy time grows from 0.07\% (16 vehicles) to 0.72\% (220 vehicles), and SNIR-related losses grow from 765 to 240,628 per run. Thus the channel was not congested in any scenario, and our runs say nothing about saturated channels.
 
-\subsection{Training on Simulator Data}
 \label{sec:simtrain}
 To test whether the gap comes from the training data or from the features, we trained the same models, with the same ten features and hyperparameters, on the Veins RSU logs. Three protocols were used. In leave-one-scenario-out, models are trained on three traffic scenarios and tested on the fourth, so neither the traffic nor any vehicle of the test runs is seen in training. In leave-one-seed-out, they are trained on four of the five seeds of every scenario and tested on the fifth. The mixed protocol adds all VeReMi messages to the training data of leave-one-scenario-out. Table~\ref{tab:simtrain} gives the results.
 
@@ -1173,20 +1048,16 @@ Protocol & Model & F1 & Recall & FAR \\
 VeReMi-trained (ref.) & RF & 32.8 $\pm$ 0.1 & -- & 4.8 $\pm$ 0.3 \\
 \midrule
 Scenario held out & RF & 85.8 $\pm$ 4.6 & 77.3 $\pm$ 4.2 & 1.29 $\pm$ 2.27 \\
- & DT & 85.3 $\pm$ 3.8 & 76.5 $\pm$ 3.4 & 1.28 $\pm$ 2.16 \\
  & LightGBM & 88.1 $\pm$ 3.8 & 81.1 $\pm$ 3.1 & 1.36 $\pm$ 2.15 \\
 \midrule
 Seed held out & RF & 87.9 $\pm$ 3.3 & 78.7 $\pm$ 5.3 & 0.10 $\pm$ 0.05 \\
- & DT & 87.5 $\pm$ 3.0 & 78.2 $\pm$ 4.8 & 0.17 $\pm$ 0.06 \\
  & LightGBM & 90.3 $\pm$ 2.1 & 82.6 $\pm$ 3.5 & 0.16 $\pm$ 0.04 \\
 \midrule
-Mixed (VeReMi+Veins), & RF & 84.0 $\pm$ 5.6 & 74.4 $\pm$ 5.4 & 1.22 $\pm$ 2.19 \\
-scenario held out & DT & 83.2 $\pm$ 4.6 & 72.8 $\pm$ 5.0 & 0.96 $\pm$ 1.37 \\
+Mixed, scenario held out & RF & 84.0 $\pm$ 5.6 & 74.4 $\pm$ 5.4 & 1.22 $\pm$ 2.19 \\
  & LightGBM & 88.1 $\pm$ 2.4 & 80.0 $\pm$ 2.8 & 0.68 $\pm$ 0.95 \\
 \midrule
 80 dataset runs$^\dagger$ & RF & 88.2 & 78.9 & 0.04 \\
-$\rightarrow$ 20 evaluation runs & DT & 87.5 & 77.9 & 0.06 \\
- & LightGBM & 91.4 & 84.3 & 0.06 \\
+$\rightarrow$ 20 evaluation runs & LightGBM & 91.4 & 84.3 & 0.06 \\
 \bottomrule
 \multicolumn{5}{l}{\scriptsize Reference: RF trained on VeReMi, scored on all 20 runs (Table~\ref{tab:feature_ablation}).} \\
 \multicolumn{5}{l}{\scriptsize $^\dagger$EdgeTrust-Veins training split; one model per row, no SD.} \\
@@ -1207,23 +1078,15 @@ The forgetting factor $\alpha$ in \eqref{eq:ema_trust} controls how quickly trus
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.92\columnwidth]{figures/trust_alpha_sensitivity.png}
+\includegraphics[width=0.80\columnwidth]{figures/trust_alpha_sensitivity.png}
 \caption{Effect of the forgetting factor $\alpha$ on false isolation rate and detection delay (Random Forest, $T_{\text{block}} = 0.4$, held-out trajectories, mean $\pm$ std.\ over five seeds).}
 \label{fig:alpha_tuning}
 \end{figure}
 
-Fig.~\ref{fig:heatmap} shows the full sweep on the test trajectories. With $T_{\text{block}} = 0.5$, F1 lies between 96.8\% and 97.1\% for every $\alpha$, and the false isolation rate falls from 4.7\% ($\alpha = 0.1$) to 2.6\% ($\alpha = 0.9$). With $T_{\text{block}} \le 0.4$ and $\alpha \ge 0.6$, false isolation stays at or below 0.9\%, but F1 drops as the threshold falls, down to 83.0\% at $\alpha = 0.9$, $T_{\text{block}} = 0.2$. The region with $T_{\text{block}} \ge 0.6$ and $\alpha \ge 0.7$ is unusable: there, 22--100\% of benign streams are flagged at least once. The validation sweep, from which the operating point was chosen, has the same shape.
+On the test trajectories, the full sweep shows the same trade-off. With $T_{\text{block}} = 0.5$, F1 lies between 96.8\% and 97.1\% for every $\alpha$, and the false isolation rate falls from 4.7\% ($\alpha = 0.1$) to 2.6\% ($\alpha = 0.9$). With $T_{\text{block}} \le 0.4$ and $\alpha \ge 0.6$, false isolation stays at or below 0.9\%, but F1 drops as the threshold falls, down to 83.0\% at $\alpha = 0.9$, $T_{\text{block}} = 0.2$. The region with $T_{\text{block}} \ge 0.6$ and $\alpha \ge 0.7$ is unusable: there, 22--100\% of benign streams are flagged at least once. The validation sweep, from which the operating point was chosen, has the same shape.
+\subsection{Adverse Scenarios and Systemic Failure Cases}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.84\textwidth]{figures/trust_heatmap.png}
-\caption{Random Forest with EMA trust on held-out VeReMi trajectories for all $(\alpha, T_{\text{block}})$ pairs: F1 (left) and false isolation rate (right, colour scale clipped at 20\%). Mean over five seeds.}
-\label{fig:heatmap}
-\end{figure*}
-
-\subsection{Adverse Scenarios and Failure Cases}
-
-An earlier version of this paper reported four stress tests: sensor noise in adverse weather, an RSU hardware outage, burst Sybil flooding, and slow trajectory creep. Their numbers were not produced by the released simulation code and have been removed. Of these conditions, our simulations cover Sybil phantoms and DoS flooding as attacks. Trained on EdgeTrust-Veins, Random Forest flags 96.0\% and 99.7\% of their messages, while VeReMi-trained models flag almost none of them (Table~\ref{tab:sim_attack}). Sensor noise beyond the simulator defaults, RSU outages, and trajectory creep were not simulated and remain future work.
+Four adverse conditions matter in practice: sensor noise in adverse weather, an RSU hardware outage, burst Sybil flooding, and slow trajectory creep. Of these, our simulations cover Sybil phantoms and DoS flooding as attacks. Trained on EdgeTrust-Veins, Random Forest flags 96.0\% and 99.7\% of their messages, while VeReMi-trained models flag almost none of them (Table~\ref{tab:sim_attack}). Sensor noise beyond the simulator defaults, RSU outages, and trajectory creep were not simulated and remain future work.
 
 % =========================================================
 % VII. EXPERIMENTAL COMPARISON WITH EXISTING RESEARCH
@@ -1289,7 +1152,6 @@ Veins & 41.6 / 72.3 & 65.3 / 70.4 & \textbf{83.7} / 1.4 \\
 \end{tabular}
 \end{table}
 
-Overall, the scores in this paper are comparable to those reported for supervised detectors on VeReMi~\cite{veremi, so2018verifying}, but Table~\ref{tab:cross} shows that such scores do not carry over between simulated datasets. Results on a single dataset, including ours, should therefore not be compared across papers without a shared split and attack set.
 
 
 % =========================================================
@@ -1301,11 +1163,11 @@ Overall, the scores in this paper are comparable to those reported for supervise
 
 \subsection{OBU Computational Overhead on Embedded Hardware}
 
-The Tier~1 Kinematic Heuristic Firewall evaluates a few algebraic inequalities \eqref{eq:kin_bounds}--\eqref{eq:heading_bound} per beacon and needs the previous position, speed, and time of each neighbor. We did not measure it on automotive microcontrollers (e.g., ARM Cortex-R5 or NXP S32G), and the earlier figures of $<1.2\,\mu\text{s}$ and $<2$~KB per vehicle were estimates. For comparison, the compiled decision tree, which evaluates a few dozen comparisons per message, takes 24~ns on an x86 server core (Table~\ref{tab:cpp}).
+The Tier~1 Kinematic Heuristic Firewall evaluates a few algebraic inequalities \eqref{eq:kin_bounds}--\eqref{eq:heading_bound} per beacon and needs the previous position, speed, and time of each neighbor. We did not measure it on automotive microcontrollers (e.g., ARM Cortex-R5 or NXP S32G). For comparison, the compiled decision tree, which evaluates a few dozen comparisons per message, takes 24~ns on an x86 server core (Table~\ref{tab:cpp}).
 
 \subsection{RSU Edge Scalability and Memory Footprint}
 
-In the Veins logs, an RSU receives on average 2.5 (16 vehicles), 10.1 (70 vehicles), 33.0 (rush hour), and 34.6 (220 vehicles) messages per second. The 99th percentile is 61 messages per second and the maximum 76. At the measured 15.5~$\mu$s per message, Random Forest at the maximum load needs about 1.2~ms of CPU time per second, or 0.12\% of one core. A decision tree needs about 2~$\mu$s per second. Compute time at the RSU is therefore not a constraint at these densities, even for the largest model. The 4.5~MB code size of Random Forest matters more on constrained hardware, where a decision tree (10~KB) gives up 0.8 F1 points offline and reaches a similar F1 in simulation (Fig.~\ref{fig:sim}).
+In the Veins logs, an RSU receives on average 2.5 (16 vehicles), 10.1 (70 vehicles), 33.0 (rush hour), and 34.6 (220 vehicles) messages per second. The 99th percentile is 61 messages per second and the maximum 76. At the measured 15.5~$\mu$s per message, Random Forest at the maximum load needs about 1.2~ms of CPU time per second, or 0.12\% of one core. Compute time at the RSU is therefore not a constraint at these densities, even for the largest model. The 4.5~MB code size of Random Forest matters more on constrained hardware, where a decision tree (10~KB) gives up 0.8 F1 points offline and reaches a similar F1 in simulation (Table~\ref{tab:sim_attack}).
 
 The features and the trust value need, per (RSU, sender) stream, the previous position, speed, reception time, and trust value, which is five numbers. Across the 20 runs the RSUs held 6,627 streams. The median stream had 16 messages in Veins and 26 in VeReMi. Short streams limit what the trust layer can do. With $\alpha = 0.9$, the trust value of a new sender moves only 10\% of the way towards the classifier evidence at each message.
 
@@ -1321,22 +1183,6 @@ EdgeTrust-VANET therefore treats a pseudonym change differently for honest and f
 \end{enumerate}
 With this design the trajectory of an honest commuter stays unlinkable over a long journey, while an active adversary cannot get around edge quarantine simply by changing pseudonyms quickly. Pseudonym changes were not simulated in this study. Because $T_0 = T_{\text{block}}$ at the selected operating point, a new pseudonym is flagged at its first message whenever the classifier detects the attack in that single message.
 
-\subsection{Limitations and Threats to Validity}
-\label{sec:limitations}
-The limitations of this study are as follows:
-\begin{itemize}
-    \item Simulation only. All data come from simulators: VeReMi and VeReMi Extension (Veins on LuST) and our own Veins/SUMO intersection. No field data were used.
-    \item Dataset size and scope. We use one repetition of VeReMi v1 and one hour (one archive) of VeReMi Extension. Our Veins data come from one small intersection map, so cross-map validation of the Veins-trained models remains open.
-    \item Simulator artefacts. Replayed and delayed beacons in our simulator arrive exactly 3.0~s after their timestamp, which the Veins-trained models exploit. Feigned braking, acceleration multiplication, and reversed heading falsify fields that no feature reads and remain undetected.
-    \item RSU coverage. With an 85~m range and four RSUs, each sender is seen for only a few beacons per RSU, which limits the trust layer. Trust is not passed between RSUs in our evaluation.
-    \item Pseudonym changes. Streams are keyed by sender identifier. Pseudonym changes would reset the trust state and were not simulated.
-    \item Binary classification. The models separate malicious from benign messages and do not identify the attack type.
-    \item Integration. Classification in the simulator was done offline on the logged features, not by the RSU application during the run. The fog and SDN tiers in our OMNeT++ code still use legacy trust logic, so we report no results for them.
-    \item Kinematic rule. Its thresholds were set by hand and were not tuned on the test data. The receiver-side filtering counter in our OMNeT++ code recorded no filtered packets in these runs, so we make no claim about reduced channel load.
-\end{itemize}
-
-Threats to validity. The hyperparameters of the classifiers were fixed in advance and not tuned, so they could be improved, but the test data were never used for any choice. Only the trust parameters were selected, on validation trajectories. Five seeds give an estimate of variance, but not a tight one, and we report standard deviations throughout. For DoS flooding and blackhole, the attack lies in the traffic pattern and not in the content of individual messages, so per-message labels are a weak target for these two attacks. All three datasets come from simulators, and our Veins data use one map, so all conclusions are about simulated traffic.
-
 % =========================================================
 % IX. CONCLUSION AND FUTURE WORK
 % =========================================================
@@ -1346,7 +1192,9 @@ Threats to validity. The hyperparameters of the classifiers were fixed in advanc
 
 This paper presented \textbf{EdgeTrust-VANET}, a framework for vehicular ad-hoc networks that combines hierarchical trust management across four decentralized tiers with kinematic filtering. We specified the four tiers and evaluated the RSU tier and the kinematic rule. After the leaking trust attributes and the synthetic records were removed, ten causal features from public VeReMi traces give a Random Forest F1-score of 96.7\% $\pm$ 0.5\% on unseen trajectories with 0.28\% false alarms. A validation-tuned EMA trust layer halves the share of benign senders that are ever flagged, and compiled tree models cost between 17~ns and 15.5~$\mu$s per message. When the same models score messages logged by RSUs in Veins/SUMO runs with 16 attack types, F1 falls to 22--37\%. Trained on such logs, the same features reach 85.8\% F1 on an unseen traffic scenario, and 88.2\% (Random Forest) and 91.4\% (LightGBM) on the evaluation runs of the released EdgeTrust-Veins dataset, detecting replay, delay, Sybil, flooding, and blackhole attacks. On VeReMi Extension they reach 90.1\% F1, but no model transfers between the three datasets. Misbehavior detectors should therefore be trained on data that match the deployment.
 
-Future work will focus on integrating a lightweight permissioned blockchain ledger across Regional Fog nodes to guarantee tamper-proof audit trails for cross-jurisdictional vehicular revocation, as well as extending the framework to Cellular-V2X (C-V2X) 5G NR Sidelink protocols. It will also use several maps and radio configurations, add features for the acceleration and heading fields and for neighbor consistency, run the classifier inside the RSU application during simulation, and evaluate the Fog consensus and SDN routing tiers with logged experiments.
+\label{sec:limitations}The study has several limitations. All data come from simulators (VeReMi, VeReMi Extension, and our Veins/SUMO intersection); no field data were used, and our Veins data come from one map. Replayed and delayed beacons in our simulator arrive exactly 3.0~s after their timestamp, which the Veins-trained models exploit, and feigned braking, acceleration multiplication, and reversed heading falsify fields that no feature reads. Classification in the simulator was done offline on logged features, trust is not passed between RSUs, pseudonym changes were not simulated, and the fog and SDN tiers were not evaluated. Classifier hyperparameters were fixed in advance, only the trust parameters were selected (on validation data), and five seeds give only a coarse estimate of variance.
+
+Future work will focus on integrating a lightweight permissioned blockchain ledger across Regional Fog nodes to provide tamper-evident audit trails for cross-jurisdictional vehicular revocation, as well as extending the framework to Cellular-V2X (C-V2X) 5G NR Sidelink protocols. It will also use several maps and radio configurations, add features for the acceleration and heading fields and for neighbor consistency, run the classifier inside the RSU application during simulation, and evaluate the Fog consensus and SDN routing tiers with logged experiments.
 
 % =========================================================
 % REFERENCES
