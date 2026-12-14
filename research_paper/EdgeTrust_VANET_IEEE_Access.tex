@@ -11,8 +11,8 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \usepackage{url}
-\usepackage{stfloats} % allows the double-column Table 17 at the bottom of a page
-\usepackage{placeins} % Prevent floats from crossing section boundaries
+\usepackage{stfloats} %
+\usepackage{placeins} %
 
 \usepackage{bm}
 \makeatletter
@@ -27,9 +27,6 @@
 \renewcommand\boldmath{\@nomath\boldmath\mathversion{bold}}}
 \makeatother
 
-% =========================================================
-% OPTIMIZED FLOAT PLACEMENT PARAMETERS (ELIMINATE EMPTY PAGES)
-% =========================================================
 \renewcommand{\topfraction}{0.95}
 \renewcommand{\bottomfraction}{0.85}
 \renewcommand{\textfraction}{0.05}
@@ -47,16 +44,8 @@
 \history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
 \doi{10.1109/ACCESS.2026.0000000}
 
-% =========================================================
-% TITLE
-% =========================================================
-
 \title{EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework for Vehicular Ad-Hoc Networks}
 
-% =========================================================
-% AUTHOR BLOCK
-% TODO (authors): IEEE Access prefers full author names; expand the initials below if possible.
-% =========================================================
 \author{\uppercase{M. Mounik Sai}\authorrefmark{1},
 \uppercase{E. Aashiq}\authorrefmark{1},
 \uppercase{Ch. Vivek Vardhan}\authorrefmark{1},
@@ -66,18 +55,11 @@
 
 \address[1]{Department of Computer Science and Engineering, Amrita School of Computing, Amrita Vishwa Vidyapeetham, Coimbatore 641112, India}
 
-% TODO (authors): if the work was funded, add the support statement here, e.g.
-% \tfootnote{This work was supported in part by ... under Grant ...}
-
 \markboth
 {M. Mounik Sai \headeretal: EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework}
 {M. Mounik Sai \headeretal: EdgeTrust-VANET: A Decentralized Four-Tier Hierarchical Trust Management and Kinematic Filtering Framework}
 
 \corresp{\textsuperscript{*}Corresponding author: Neethu M. R. (e-mail: mr\_neethu@cb.amrita.edu).}
-
-% =========================================================
-% ABSTRACT
-% =========================================================
 
 \begin{abstract}
 Vehicular Ad-hoc Networks (VANETs) underpin Cooperative Intelligent Transportation Systems through periodic Basic Safety Message exchanges for collision avoidance. However, conventional asymmetric cryptography authenticates sender identity but cannot detect authenticated insider vehicles broadcasting physically fabricated, spoofed, or replayed telemetry. This work introduces EdgeTrust-VANET, a decentralized four-tier framework coordinating cyber-physical security across vehicle On-Board Units, edge Roadside Units, Regional Fog nodes, and a Software-Defined Networking (SDN) controller. The architecture integrates client-side Newtonian kinematic firewalls to drop impossible beacons locally, natively compiled classifiers with Exponential Moving Average trust updating at the Roadside Units, observation-weighted Beta-Bayesian Fog consensus to resolve handover discrepancies, and dynamic trust-penalized SDN shortest-path routing; the Fog and SDN tiers are specified as a design and are not evaluated here. On leakage-audited VeReMi data with trajectory-disjoint splits, a Random Forest over ten observable features reaches 96.7\% F1 with 0.28\% false alarms, and the trust layer lowers the share of benign senders ever flagged from 5.6\% to 2.6\%. Compiled C++ inference costs 17~ns to 15.5~$\mu$s per message. On RSU logs from our Veins/SUMO simulations with 16 attack types, VeReMi-trained models reach only 22--37\% F1; trained on matching simulated data, they reach 85.8\% F1 on unseen traffic scenarios, and 90.1\% on VeReMi Extension, but no model transfers across the three datasets. We also build the simulated EdgeTrust-Veins dataset of 2.34 million RSU messages.
@@ -90,10 +72,6 @@ Edge computing, fog consensus, kinematic filtering, SDN routing, trust managemen
 \titlepgskip=-21pt
 
 \maketitle
-
-% =========================================================
-% I. INTRODUCTION (1 - 1.5 PAGES: PROBLEM, MOTIVATION, OBJECTIVES, CONTRIBUTIONS)
-% =========================================================
 
 \section{Introduction}
 \label{sec:introduction}
@@ -125,10 +103,6 @@ The contributions of this work are listed below, each with the place in the pape
 \end{itemize}
 
 The rest of the paper is organized as follows. Section~\ref{sec:related} reviews the related work in four research areas and closes with a comparison table. Section~\ref{sec:architecture} describes the proposed four-tier architecture, the way its modules interact, the operational workflow, and the algorithm. Section~\ref{sec:math_formulations} details the mathematical formulations, the physical plausibility bounds, the selection of the trust thresholds, and the operating parameters (Table~\ref{tab:system_notations}). Section~\ref{sec:setup} covers the simulation setup, the sources of the dataset, the leakage audit, and the VeReMi and simulated threat models. Section~\ref{sec:results} evaluates empirical performance, including machine learning benchmarks (Section~\ref{sec:ml_results}), tier ablation (Section~\ref{sec:ablation_results}), detection delay (Section~\ref{sec:delay_results}), scalability, simulator transfer, and training on simulator data (Section~\ref{sec:scalability_results}), and trust-parameter selection. Section~\ref{sec:comparison} compares the results with existing work and reports cross-dataset transfer. Section~\ref{sec:feasibility} examines practical hardware feasibility, Electronic Control Unit (ECU) overhead, and pseudonym rotation. Finally, Section~\ref{sec:conclusion} concludes the paper, states its limitations, and discusses future research avenues.
-
-% =========================================================
-% II. RELATED WORK (MINIMUM 2 PAGES / 4 COLUMNS: 4 SUBSECTIONS + TABLE I)
-% =========================================================
 
 \section{Related Work and Comparative Literature Analysis}
 \label{sec:related}
@@ -166,8 +140,6 @@ Al-Rehan and Al-Raweshidy~\cite{alrehan2019machine}, Xu et al.~\cite{xu2022misbe
 }
 \end{table*}
 
-
-
 The challenge of securing Vehicular Ad-hoc Networks against adversarial manipulation has spurred extensive investigation across cryptographic security, machine learning anomaly detection, behavioral trust modeling, and software-defined edge architectures. This section provides an in-depth critical analysis across these four foundational domains and establishes the explicit differentiators of the proposed framework.
 
 \subsection{Cryptographic VANET Security and PKI Identity Bounds}
@@ -200,11 +172,7 @@ The SDVN and Fog architectures proposed so far nevertheless have clear shortcomi
 
 Read row by row, Table~\ref{tab:prior_art} shows where each group of works stops. The PKI and SCMS schemes~\cite{raya, whyte2013security} authenticate the sender but accept a correctly signed message whatever its content. The ML detectors~\cite{veremi, so2018verifying} do examine the content, yet they were evaluated offline, without a measured deployment cost or a trust layer. The Bayesian trust models~\cite{gyawali2020, che2022trust} need several observations to converge. The edge computing works~\cite{fogvanet, ning2019mec} deal with task offloading only and have no attack detection, and in the SDVN designs~\cite{sdnvanet} nothing is filtered before it reaches the controller. EdgeTrust-VANET, in the last row, was designed to cover these points in one framework: plausibility checks on the OBU, compiled classification on the RSU, consensus at the regional Fog layer, and trust-aware SDN routing. In this paper the OBU checks and the RSU tier are evaluated; the Fog and SDN tiers are specified as a design.
 
-% =========================================================
-% III. PROPOSED ARCHITECTURE AND OPERATIONAL WORKFLOW
-% =========================================================
-
-\FloatBarrier % Keep Section II floats within Related Work
+\FloatBarrier %
 
 \section{Proposed System Architecture and Operational Workflow}
 \label{sec:architecture}
@@ -316,10 +284,6 @@ Algorithm~\ref{alg:edgetrust} formally outlines the complete multi-tier algorith
 \end{algorithmic}
 \end{algorithm}
 
-% =========================================================
-% IV. MATHEMATICAL FORMULATIONS AND THEORETICAL MODELING
-% =========================================================
-
 \section{Mathematical Formulations and Theoretical Modeling}
 \label{sec:math_formulations}
 
@@ -398,7 +362,6 @@ To block teleportation and sudden coordinate-jump attacks (Attacks 1, 2, and 7 i
 \label{eq:disp_bound}
 \end{equation}
 where $\mathbf{P}_j(t) = [p_x(t), p_y(t)]^T$ denotes the reported Cartesian coordinates in meters, and $\epsilon_{\Delta d} = \sqrt{2}\epsilon_{\text{GPS}} \approx 3.54\,\text{m}$ represents the differential 95th-percentile positioning uncertainty envelope arising from the subtraction of two consecutive independent GNSS fixes ($\epsilon_{\text{GPS}} = 2.5\,\text{m}$).
-
 
 In the numerical evaluation below, $D$ denotes the measured Euclidean displacement $\Delta d$ between consecutive reported positions, whereas $D_{\max}$ denotes the maximum physically admissible displacement calculated using \eqref{eq:disp_bound}. The symbol $\theta$ denotes the reported vehicle heading; $\Delta\theta$ is the smallest angular difference between consecutive headings, accounting for wrap-around at $360^\circ$. Thus, $D$ is measured in metres and $\theta$ and $\Delta\theta$ are measured in degrees. With a beacon interval of $100$~ms, the configured yaw-rate limits allow a heading change of at most $6.5^\circ$ in urban maneuvers ($\omega_{\text{max}} = 65.0^\circ/\text{s}$) and $4.5^\circ$ on highway segments ($\omega_{\text{max}} = 45.0^\circ/\text{s}$).
 
@@ -537,7 +500,6 @@ T_4 &= 0.70(0.409) + 0.30(0.10) = \mathbf{0.316} \quad [\mathbf{Quarantine}]
 \label{eq:worked_decay}
 \end{align}
 The score is below 0.70 after the second malicious beacon, so the vehicle is in the Degraded Forwarding Zone 0.2~s after the attack starts (beacons arrive at 10~Hz). After the fourth beacon, at 0.4~s, the score is $T_4 = 0.316$, which is below the quarantine threshold of 0.40 \eqref{eq:worked_decay}. This example illustrates \eqref{eq:ema_trust} with illustrative parameters ($\alpha = 0.70$, threshold 0.40); it is not a measurement. With the parameters selected on validation data ($\alpha = 0.90$, $T_{\text{block}} = 0.50$), the same evidence takes the vehicle below 0.50 at the eighth malicious beacon ($T_8 = 0.487$), while a new sender, which starts at $T_0 = 0.50$, is flagged at its first message with $E_t < 0.5$. The measured mean detection delay is 2.2 malicious messages (Section~\ref{sec:trust_results}).
-
 
 Table~\ref{tab:trust_trajectory} lists the same four steps together with the zone that the vehicle is in after each one.
 \begin{table}[htbp]
@@ -687,10 +649,6 @@ Fig.~\ref{fig:trust_threshold_trajectory} plots the theoretical EMA trust decay 
 \label{fig:trust_threshold_trajectory}
 \end{figure}
 
-% =========================================================
-% V. EXPERIMENTAL SETUP AND THREAT MODELING
-% =========================================================
-
 \section{Experimental Setup, Threat Modeling, and Dataset Provenance}
 \label{sec:setup}
 
@@ -787,10 +745,6 @@ For each seed in \{42, 7, 1234, 2024, 31337\}, the VeReMi trajectories are divid
 \caption{Leakage audit of the corrected VeReMi dataset: single-feature ROC-AUC, shuffled-label control, and random versus trajectory split.}
 \label{fig:leakage_audit_fig}
 \end{figure}
-
-% =========================================================
-% VI. RESULTS AND PERFORMANCE EVALUATION
-% =========================================================
 
 \section{Results and Performance Evaluation}
 \label{sec:results}
@@ -1088,10 +1042,6 @@ On the test trajectories, the full sweep shows the same trade-off. With $T_{\tex
 
 Four adverse conditions matter in practice: sensor noise in adverse weather, an RSU hardware outage, burst Sybil flooding, and slow trajectory creep. Of these, our simulations cover Sybil phantoms and DoS flooding as attacks. Trained on EdgeTrust-Veins, Random Forest flags 96.0\% and 99.7\% of their messages, while VeReMi-trained models flag almost none of them (Table~\ref{tab:sim_attack}). Sensor noise beyond the simulator defaults, RSU outages, and trajectory creep were not simulated and remain future work.
 
-% =========================================================
-% VII. EXPERIMENTAL COMPARISON WITH EXISTING RESEARCH
-% =========================================================
-
 \section{Experimental Comparison with Existing Research}
 \label{sec:comparison}
 
@@ -1152,12 +1102,6 @@ Veins & 41.6 / 72.3 & 65.3 / 70.4 & \textbf{83.7} / 1.4 \\
 \end{tabular}
 \end{table}
 
-
-
-% =========================================================
-% VIII. PRACTICAL IMPLEMENTATION AND HARDWARE FEASIBILITY
-% =========================================================
-
 \section{Practical Implementation and Feasibility}
 \label{sec:feasibility}
 
@@ -1183,10 +1127,6 @@ EdgeTrust-VANET therefore treats a pseudonym change differently for honest and f
 \end{enumerate}
 With this design the trajectory of an honest commuter stays unlinkable over a long journey, while an active adversary cannot get around edge quarantine simply by changing pseudonyms quickly. Pseudonym changes were not simulated in this study. Because $T_0 = T_{\text{block}}$ at the selected operating point, a new pseudonym is flagged at its first message whenever the classifier detects the attack in that single message.
 
-% =========================================================
-% IX. CONCLUSION AND FUTURE WORK
-% =========================================================
-
 \section{Conclusion and Future Work}
 \label{sec:conclusion}
 
@@ -1195,13 +1135,6 @@ This paper presented \textbf{EdgeTrust-VANET}, a framework for vehicular ad-hoc 
 \label{sec:limitations}The study has several limitations. All data come from simulators (VeReMi, VeReMi Extension, and our Veins/SUMO intersection); no field data were used, and our Veins data come from one map. Replayed and delayed beacons in our simulator arrive exactly 3.0~s after their timestamp, which the Veins-trained models exploit, and feigned braking, acceleration multiplication, and reversed heading falsify fields that no feature reads. Classification in the simulator was done offline on logged features, trust is not passed between RSUs, pseudonym changes were not simulated, and the fog and SDN tiers were not evaluated. We fixed the classifier hyperparameters in advance and selected only the trust parameters (on validation data), and five seeds give only a coarse estimate of variance.
 
 Future work will focus on integrating a lightweight permissioned blockchain ledger across Regional Fog nodes to provide tamper-evident audit trails for cross-jurisdictional vehicular revocation, as well as extending the framework to Cellular-V2X (C-V2X) 5G NR Sidelink protocols. It will also use several maps and radio configurations, add features for the acceleration and heading fields and for neighbor consistency, run the classifier inside the RSU application during simulation, and evaluate the Fog consensus and SDN routing tiers with logged experiments.
-
-% =========================================================
-% REFERENCES
-% Entries marked "UNVERIFIED" could not be matched to a published record
-% (the DOI does not resolve, or resolves to a different paper) and must be
-% checked and corrected by the authors before submission.
-% =========================================================
 
 \begin{thebibliography}{00}
 
@@ -1364,13 +1297,6 @@ P.~Remya~Krishnan and R.~Koushik,
 \emph{J. Netw. Syst. Manage.}, vol.~32, no.~4, Sep. 2024, Art. no.~91, doi: 10.1007/s10922-024-09869-x.
 
 \end{thebibliography}
-
-% =========================================================
-% AUTHOR BIOGRAPHIES (required by IEEE Access for ALL authors)
-% TODO (authors): complete each biography (degrees with field, institution, city, country, and year;
-% current position; research interests) and add photographs with
-% \begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{photo.png}}]{NAME}
-% =========================================================
 
 \begin{IEEEbiographynophoto}{M. Mounik Sai}
 is currently pursuing the B.Tech. degree in computer science and engineering with the Amrita School of Computing, Amrita Vishwa Vidyapeetham, Coimbatore, India.
