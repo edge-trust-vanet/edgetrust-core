@@ -1,0 +1,48 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{booktabs,tabularx,enumitem,amsmath}
+\setlist{nosep,leftmargin=*}
+\pagestyle{empty}
+\begin{document}
+\begin{center}{\large\bfseries EdgeTrust-VANET: summary of corrections to the manuscript}\end{center}
+\textbf{Why.} While preparing the submission we found that (1) the three trust features in the custom dataset were computed from the attack label, so the classifier could read the answer; (2) the 5,000 custom records were generated with a random-number generator and the 1,500 V-RADD records have no public source; (3) several tables (scalability/PDR, fog handover, SDN routing, adverse scenarios, delay sweep, head-to-head comparison) came from formula-based or hard-coded scripts, not from simulation logs. A reviewer reproducing the code would find this. Every number in the revised paper is now produced by released code or simulator logs.
+
+\textbf{What stays the same.} Title, authors, all 9 sections and all 35 original subsections in the same order, the four-tier architecture, Algorithm~1, the queue policy, all equations, the notation table, the related-work table, the threshold-class table, the worked trust-decay example and figure, pseudonym-rotation discussion, and most of the prose.
+
+\smallskip
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Part} & \textbf{What changed} \\
+\midrule
+Abstract, contributions & Old figures (97.45\%, 1.85\%, 34.2\%, 0.38\,$\mu$s, 67.49\% PDR, 2\,KB/38.9\,KB) replaced by measured values. \\
+Feature section & 14 features $\rightarrow$ 10 causal features; trust columns, packet counters and x/y removed (they leaked the label or the map). \\
+Fog and SDN tiers & Equations kept; marked \emph{design, not evaluated}. Fog table relabelled as computed examples; SDN PDR table removed. \\
+Thresholds & $\alpha=0.9$, $T_{\text{block}}=0.5$ chosen on validation data (was 0.70/0.40 by Bayes-risk argument, kept as illustration). \\
+Dataset & 23,970-record corpus replaced by VeReMi v1 (244,562 msgs, trajectory splits, leakage audit), VeReMi Extension, and our simulated EdgeTrust-Veins dataset (2.34\,M msgs). \\
+Threat table & 15 $\rightarrow$ the 16 attacks actually implemented in the simulator, with measured detection rates. \\
+Results & Model table, feature importance, ablation, alpha sweep replaced by measured versions; head-to-head comparison table kept in the same layout, now filled with our re-implementations of the baselines on the same splits; scalability, delay sweep and adverse-scenario tables removed (not reproducible). \\
+New material & C++ latency table, Veins transfer results, \emph{Training on Simulator Data} subsection, cross-dataset table, Limitations subsection. \\
+References & 7 references that could not be verified in Crossref removed; corrected entries added. \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\begin{tabularx}{\linewidth}{@{}Xll@{}}
+\toprule
+\textbf{Key result} & \textbf{Old claim} & \textbf{Measured} \\
+\midrule
+Detection on VeReMi (Random Forest, 5 seeds) & 97.45\% accuracy & 98.7\% acc., 96.7\% F1 \\
+False alarm rate & 1.85\% & 0.28\% (0.17\% with trust) \\
+Benign senders ever flagged (trust layer) & -- & 5.6\% $\rightarrow$ 2.6\% \\
+Compiled inference per message & 0.38\,$\mu$s & 17\,ns (LR) -- 15.5\,$\mu$s (RF) \\
+VeReMi-trained model on our Veins logs & -- & 22--37\% F1 \\
+Trained on Veins data, unseen scenario & -- & 85.8\% F1 \\
+VeReMi Extension (19 attacks) & -- & 90.1\% F1 \\
+Packet delivery, relay pruning, fog/SDN & 67.49\%, 34.2\%, 100\% & not measured (removed) \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+\textbf{How to review.} The highlighted diff PDF shows every change (blue = added, red = removed). Each number is traced to its script and output file in \texttt{research\_paper/evidence\_map.md}.
+\textbf{Still open.} Guide approval, independent reproduction by a teammate, author biographies/ORCID, Turnitin check, Zenodo upload of the dataset and its DOI.
+\end{document}

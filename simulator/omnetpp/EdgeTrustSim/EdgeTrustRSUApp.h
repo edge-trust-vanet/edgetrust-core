@@ -6,6 +6,8 @@
 #include "veins/modules/application/edgetrust/LogisticRegressionPredictor.h"
 #include "veins/modules/application/edgetrust/RandomForestPredictor.h"
 #include <omnetpp/ccanvas.h>
+#include "veins/base/phyLayer/PhyToMacControlInfo.h"
+#include "veins/modules/phy/DeciderResult80211.h"
 #include <map>
 #include <set>
 #include <vector>
@@ -197,6 +199,21 @@ class VEINS_API EdgeTrustRSUApp : public DemoBaseApplLayer {
     int totalSDNPacketsDropped = 0;
 
     std::map<int, VehicleTelemetry> vehicleRecords;
+
+    // Per-message observation log (features computed only from received messages;
+    // the attack type is copied from the message for offline evaluation only).
+    struct ObservedStream {
+        int count = 0;
+        simtime_t first;
+        simtime_t lastTime;
+        Coord lastPos;
+        double lastSpeed = 0.0;
+    };
+    std::map<int, ObservedStream> observedStreams;
+    static std::ofstream observedLog;
+    static std::string observedLogPath;
+    void openObservedLog();
+    void logObservedMessage(DemoSafetyMessage* bsm, int senderId, int seqNo, int groundTruthAttack, const Coord& pos);
 
     static std::mutex csvFileMutex;
     static bool headerWritten;

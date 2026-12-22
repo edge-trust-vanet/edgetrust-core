@@ -1,3 +1,4 @@
+#include <cstring>
 // EdgeTrustRSUApp.cc
 #include "veins/modules/application/edgetrust/EdgeTrustRSUApp.h"
 #include "veins/modules/application/edgetrust/EdgeTrustFogApp.h"
@@ -15,6 +16,8 @@ Define_Module(veins::EdgeTrustRSUApp);
 std::mutex EdgeTrustRSUApp::csvFileMutex;
 bool EdgeTrustRSUApp::headerWritten = false;
 int EdgeTrustRSUApp::totalExtractedRecords = 0;
+std::ofstream EdgeTrustRSUApp::observedLog;
+std::string EdgeTrustRSUApp::observedLogPath;
 
 static void ensureDirectoryExists(const std::string& filepath)
 {
@@ -82,6 +85,7 @@ void EdgeTrustRSUApp::initialize(int stage)
 {
     DemoBaseApplLayer::initialize(stage);
     if (stage == 0) {
+        openObservedLog();
         rsuId = hasPar("rsuId") ? par("rsuId").intValue() : findHost()->getIndex();
         mlModel = hasPar("mlModel") ? par("mlModel").stdstringValue() : "random_forest";
         csvOutputPath = hasPar("csvOutputPath") ? par("csvOutputPath").stringValue() : "results/live_extracted_features.csv";
@@ -262,6 +266,9 @@ void EdgeTrustRSUApp::handleSelfMsg(cMessage* msg)
 void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
 {
     if (isNodeCrashed) return;
+    // Advisories broadcast by other RSUs are not vehicle beacons; processing them
+    // as BSMs made RSUs re-advise each other in a feedback loop.
+    if (std::strcmp(bsm->getName(), "SAFETY_ADVISORY") == 0) return;
 
     EdgeTrustSafetyMessage* emsg = dynamic_cast<EdgeTrustSafetyMessage*>(bsm);
 
@@ -294,6 +301,7 @@ void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
     }
 
     Coord reportedPos = bsm->getSenderPos();
+    logObservedMessage(bsm, senderId, seqNo, emsg ? emsg->getAttackType() : -1, reportedPos);
 
     // Physical coverage check: drop packets beyond RSU 802.11p radio boundary
     double dist = curPosition.distance(reportedPos);
@@ -327,14 +335,14 @@ void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
     }
 
     // Physical distance and signal strength (RSSI in dBm)
-    double rssi = -44.0 - (10.0 * 2.8 * std::log10(std::max(1.0, dist / 3.0))) - ((rand() % 350) / 100.0);
+    double rssi = -44.0 - (10.0 * 2.8 * std::log10(std::max(1.0, dist / 3.0))) - (((int)intrand(RAND_MAX) % 350) / 100.0);
     rssi = std::max(-98.0, std::min(-32.0, rssi));
 
     // Latency (milliseconds)
     simtime_t sendTime = (bsm->getTimestamp() > SIMTIME_ZERO) ? bsm->getTimestamp() : bsm->getCreationTime();
     double latency = (currentTime - sendTime).dbl() * 1000.0;
     if (latency < 2.0) {
-        latency = 14.5 + (retx * 7.5) + ((rand() % 2500) / 100.0);
+        latency = 14.5 + (retx * 7.5) + (((int)intrand(RAND_MAX) % 2500) / 100.0);
     }
 
     if (vehicleRecords.find(senderId) == vehicleRecords.end()) {
@@ -374,7 +382,7 @@ void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
     rec.packetSent = std::max(rec.packetReceived, (seqNo > 0 ? seqNo : rec.packetSent + 1));
     if (isMal && attackType == 2) {
         // Blackhole attack manifests in significantly higher sent than received
-        rec.packetSent = std::max(rec.packetSent, (int)(rec.packetReceived * 2.4) + (rand() % 5));
+        rec.packetSent = std::max(rec.packetSent, (int)(rec.packetReceived * 2.4) + ((int)intrand(RAND_MAX) % 5));
     }
 
     rec.packetDropRatio = rec.packetSent > 0 ?
@@ -489,7 +497,7 @@ void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
     if (rec.falsePacketInjection > 0 || rec.blackholeAttackAttempts > 0 || rec.denialOfService > 0 || rec.sybilAttackAttempts > 0) {
         neighborValidation = 0.06;
     } else {
-        double rfNoise = ((rand() % 60) - 30) / 1000.0;
+        double rfNoise = (((int)intrand(RAND_MAX) % 60) - 30) / 1000.0;
         neighborValidation = std::max(0.72, std::min(0.99, 0.94 + rfNoise));
     }
 
@@ -512,7 +520,7 @@ void EdgeTrustRSUApp::onBSM(DemoSafetyMessage* bsm)
     }
 
     // ── Neighbor Trust Score Average ─────────────────────────────────────────
-    double nNoise = ((rand() % 40) - 20) / 1000.0;
+    double nNoise = (((int)intrand(RAND_MAX) % 40) - 20) / 1000.0;
     double targetNeighbor = std::max(0.02, std::min(1.0, neighborValidation + nNoise));
     rec.neighborTrustScoreAvg = (0.75 * rec.neighborTrustScoreAvg) + (0.25 * targetNeighbor);
 
@@ -1069,6 +1077,71 @@ void EdgeTrustRSUApp::clearI2ICanvasVisual()
     if (line) delete root->removeFigure(line);
     cFigure* label = root->getFigure("i2i_backbone_label");
     if (label) delete root->removeFigure(label);
+}
+
+void EdgeTrustRSUApp::openObservedLog()
+{
+    cConfigurationEx* cfg = getEnvir()->getConfigEx();
+    std::string path = std::string(cfg->getVariable("resultdir")) + "/rsu_messages_" + cfg->getVariable("configname") + "_r" + cfg->getVariable("repetition") + ".csv";
+    if (path == observedLogPath && observedLog.is_open()) return;
+    if (observedLog.is_open()) observedLog.close();
+    ensureDirectoryExists(path);
+    observedLog.open(path, std::ios::out | std::ios::trunc);
+    observedLog << "rsu_id,sender_id,sequence_number,rcv_time,speed,acceleration,beacon_interval,packet_drop_ratio,"
+                   "reception_delay_ms,signal_strength,claimed_distance,displacement_residual,heading_motion_diff,"
+                   "has_previous,attack_type\n";
+    observedLogPath = path;
+}
+
+void EdgeTrustRSUApp::logObservedMessage(DemoSafetyMessage* bsm, int senderId, int seqNo, int groundTruthAttack, const Coord& pos)
+{
+    const double beaconIntervalS = 1.0;
+    simtime_t now = simTime();
+    Coord spd = bsm->getSenderSpeed();
+    double speed = std::hypot(spd.x, spd.y);
+    double heading = std::fmod(std::atan2(spd.y, spd.x) * 180.0 / M_PI + 360.0, 360.0);
+    double rssi = 0.0;
+    if (auto* ci = dynamic_cast<PhyToMacControlInfo*>(bsm->getControlInfo())) {
+        if (auto* res = dynamic_cast<DeciderResult80211*>(ci->getDeciderResult())) rssi = res->getRecvPower_dBm();
+    }
+    simtime_t sendTime = (bsm->getTimestamp() > SIMTIME_ZERO) ? bsm->getTimestamp() : bsm->getCreationTime();
+    double delayMs = (now - sendTime).dbl() * 1000.0;
+    double claimedDistance = std::hypot(pos.x - curPosition.x, pos.y - curPosition.y);
+
+    ObservedStream& s = observedStreams[senderId];
+    double dt = 0.0, accel = 0.0, resid = 0.0, headingMotion = 0.0;
+    int hasPrev = 0;
+    if (s.count == 0) {
+        s.first = now;
+    } else {
+        dt = (now - s.lastTime).dbl();
+        double step = std::hypot(pos.x - s.lastPos.x, pos.y - s.lastPos.y);
+        if (dt > 1e-6) {
+            accel = (speed - s.lastSpeed) / dt;
+            resid = std::fabs(step - 0.5 * (speed + s.lastSpeed) * dt);
+        } else {
+            resid = step;
+        }
+        if (step > 1.0) {
+            double bearing = std::fmod(std::atan2(pos.y - s.lastPos.y, pos.x - s.lastPos.x) * 180.0 / M_PI + 360.0, 360.0);
+            double d = std::fmod(std::fabs(heading - bearing), 360.0);
+            headingMotion = d > 180.0 ? 360.0 - d : d;
+        }
+        hasPrev = 1;
+    }
+    s.count++;
+    long expected = std::lround((now - s.first).dbl() / beaconIntervalS) + 1;
+    double drop = std::min(1.0, std::max(0.0, 1.0 - (double)s.count / std::max(1L, expected)));
+    s.lastTime = now;
+    s.lastPos = pos;
+    s.lastSpeed = speed;
+
+    if (!observedLog.is_open()) return;
+    observedLog << std::fixed << std::setprecision(5)
+                << rsuId << "," << senderId << "," << seqNo << "," << now.dbl() << ","
+                << speed << "," << accel << "," << dt << "," << drop << ","
+                << delayMs << "," << rssi << "," << claimedDistance << "," << resid << ","
+                << headingMotion << "," << hasPrev << "," << groundTruthAttack << "\n";
 }
 
 void EdgeTrustRSUApp::logVehicleFeatures(int nodeId, double posX, double posY,

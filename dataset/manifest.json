@@ -1,0 +1,68 @@
+{
+ "file": "edgetrust_veins.csv.gz",
+ "sha256": "898b4f80e9c3b994e64562ba130403800956f462150cb23a3e0557a8b10130c0",
+ "rows": 2343399,
+ "columns": [
+  "split",
+  "scenario",
+  "run",
+  "rsu_id",
+  "sender_id",
+  "sequence_number",
+  "rcv_time",
+  "speed",
+  "acceleration",
+  "beacon_interval",
+  "packet_drop_ratio",
+  "reception_delay_ms",
+  "signal_strength",
+  "claimed_distance",
+  "displacement_residual",
+  "heading_motion_diff",
+  "has_previous",
+  "attack_type",
+  "attack_name",
+  "is_malicious"
+ ],
+ "runs": 100,
+ "malicious_rows": 824726,
+ "rows_by_split": {
+  "train": 2151540,
+  "eval": 191859
+ },
+ "runs_by_split": {
+  "eval": 20,
+  "train": 80
+ },
+ "rows_by_scenario_split": {
+  "rushhour_veh202|eval": 79182,
+  "rushhour_veh202|train": 903338,
+  "veh16|eval": 5545,
+  "veh16|train": 52028,
+  "veh220|eval": 82993,
+  "veh220|train": 901854,
+  "veh70|eval": 24139,
+  "veh70|train": 294320
+ },
+ "rows_by_attack": {
+  "Benign": 1518673,
+  "DoSFlood": 406824,
+  "ConstSpeedOffset": 33853,
+  "TimeDelay": 31762,
+  "PosMirroring": 30115,
+  "ConstPosOffset": 29895,
+  "RandomPosOffset": 29693,
+  "FeignedBraking": 29493,
+  "SuddenConstSpeed": 29059,
+  "ReversedHeading": 29053,
+  "SuddenStop": 28713,
+  "SybilPhantom": 28564,
+  "AccelMultiplication": 28507,
+  "DataReplay": 28122,
+  "ZeroSpeedReport": 26897,
+  "RandomSpeedOffset": 26546,
+  "Blackhole": 7630
+ },
+ "streams": 67538,
+ "malicious_streams": 18465
+}

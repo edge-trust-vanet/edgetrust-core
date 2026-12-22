@@ -20,8 +20,10 @@ import json
 import pandas as pd
 import numpy as np
 
-CHECKPOINT_DEFAULT = "/home/aashiq/Desktop/FinalYearProject/edgetrust-test/omnetpp/veins/examples/veins/results/checkpoint_state.json"
-SECONDARY_DEFAULT = "/home/aashiq/Desktop/FinalYearProject/edgetrust-core/simulator/results/checkpoint_state.json"
+CORE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SIM_RESULTS = os.environ.get("EDGETRUST_SIM_RESULTS", os.path.join(CORE_DIR, "simulator", "results"))
+CHECKPOINT_DEFAULT = os.path.join(SIM_RESULTS, "checkpoint_state.json")
+SECONDARY_DEFAULT = os.path.join(CORE_DIR, "simulator", "results", "checkpoint_state.json")
 
 
 def inspect_checkpoint(filepath=None):
@@ -29,7 +31,7 @@ def inspect_checkpoint(filepath=None):
     if not os.path.exists(target_path):
         target_path = SECONDARY_DEFAULT
     if not os.path.exists(target_path):
-        target_path = "/home/aashiq/Desktop/FinalYearProject/edgetrust-test/omnetpp/veins/examples/veins/results/live_environment_state.json"
+        target_path = os.path.join(SIM_RESULTS, "live_environment_state.json")
     
     if not os.path.exists(target_path):
         print(f"Error: No checkpoint file found at {target_path}")
