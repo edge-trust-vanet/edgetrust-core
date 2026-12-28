@@ -1,0 +1,47 @@
+SCIENTIFIC REPORTS - SUBMISSION UPLOAD GUIDE
+============================================
+
+1. PORTAL UPLOAD SLOTS
+----------------------
+- Cover Letter:              03_Cover_Letter.pdf
+- Manuscript File:           01_Manuscript.pdf (0.97 MB <= 3 MB limit)
+                             [Or 01_Manuscript_LaTeX_Source.zip if submitting TeX source]
+- Main Figures (if prompted): 04_Individual_Figures/Fig_1.png
+                              04_Individual_Figures/Fig_2.png
+                              04_Individual_Figures/Fig_3.png
+                              04_Individual_Figures/Fig_4.png
+- Main Tables:               Already embedded in editable LaTeX inside 01_Manuscript.pdf (do NOT upload separately)
+- Supplementary Information: 02_Supplementary_Information.pdf
+
+2. PORTAL METADATA (COPY-PASTE EXACTLY TO MATCH MANUSCRIPT)
+-----------------------------------------------------------
+Title:
+EdgeTrust-VANET combines hierarchical trust management and kinematic filtering to detect insider misbehavior in vehicular networks
+
+Abstract (187 words):
+Vehicular Ad-hoc Networks (VANETs) enable Cooperative Intelligent Transportation Systems through periodic Basic Safety Messages, yet asymmetric cryptography only authenticates sender identity and cannot detect authorized insiders broadcasting physically fabricated telemetry. Here we introduce EdgeTrust-VANET, a four-tier framework spanning vehicle On-Board Units (OBUs), edge Roadside Units (RSUs), Regional Fog nodes, and a Software-Defined Networking (SDN) controller. The framework combines OBU Newtonian kinematic filtering, compiled RSU machine learning inference with Exponential Moving Average trust updates, Beta-Bayesian Fog consensus, and trust-penalized SDN routing; the Fog and SDN tiers are specified as a design and remain unvalidated. On leakage-audited VeReMi traces with trajectory-disjoint splits across five seeds, a Random Forest over ten causal features achieves 96.7% F1-score and a 0.28% false alarm rate, while EMA trust halves benign-sender isolation from 5.63% to 2.57%. Dependency-free C++ inference executes in 17.0 ns to 15.5 µs per message. However, on 16-attack Veins/SUMO RSU logs, VeReMi-trained models fall to 22–37% F1, whereas matching simulated training recovers 85.8% F1 on unseen traffic scenarios and 90.1% on VeReMi Extension, revealing severe cross-dataset transfer degradation across independently configured Veins campaigns and underscoring the need for deployment-matched training data.
+
+Keywords (6):
+Edge computing; kinematic filtering; SDN routing; trust management; VANET security; VeReMi
+
+Authors & Affiliation:
+1. M. Mounik Sai
+2. E. Aashiq
+3. Ch. Vivek Vardhan
+4. K. Nishanth
+5. J. Abhinava Sai
+6. Dr. Neethu M. R. (Corresponding Author - mr_neethu@cb.amrita.edu)
+Affiliation: Department of Computer Science and Engineering, Amrita School of Computing, Amrita Vishwa Vidyapeetham, Coimbatore, 641112, India.
+
+Competing Interests:
+The authors declare no competing interests.
+
+Data Availability:
+https://github.com/edge-trust-vanet/edgetrust-core (regeneration scripts, datasheet, manifest)
+https://github.com/edge-trust-vanet/edgetrust-ml (244,562-row VeReMi feature dataset, ML code)
+https://doi.org/10.5281/zenodo.25711588 (EdgeTrust-Veins 100-run dataset archive, CC BY 4.0)
+
+Suggested Reviewers (included in 03_Cover_Letter.pdf; confirm no COIs with Dr. Neethu):
+1. Prof. Dr. Frank Kargl, Ulm University, Germany (frank.kargl@uni-ulm.de)
+2. Prof. Dr. Christoph Sommer, TU Dresden, Germany (christoph.sommer@tu-dresden.de)
+3. Dr. Farhan Ahmad, University of Huddersfield, United Kingdom (f.ahmad2@hud.ac.uk)

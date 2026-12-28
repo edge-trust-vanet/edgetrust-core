@@ -1,0 +1,467 @@
+% Supplementary Information for Scientific Reports submission
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=22mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{url}
+\usepackage{xcolor}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\graphicspath{{figures/}{./}}
+
+\renewcommand{\figurename}{Supplementary Fig.}
+\renewcommand{\tablename}{Supplementary Table}
+\makeatletter
+\renewcommand{\thefigure}{S\@arabic\c@figure}
+\renewcommand{\thetable}{S\@arabic\c@table}
+\renewcommand{\fnum@figure}{\textbf{Supplementary Fig.~\thefigure}}
+\renewcommand{\fnum@table}{\textbf{Supplementary Table~\thetable}}
+\makeatother
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Supplementary Information}\\[8pt]
+{\large\bfseries EdgeTrust-VANET combines hierarchical trust management and kinematic filtering to detect insider misbehavior in vehicular networks}\\[8pt]
+\normalsize
+M.~Mounik~Sai$^{1}$, E.~Aashiq$^{1}$, Ch.~Vivek~Vardhan$^{1}$, K.~Nishanth$^{1}$, J.~Abhinava~Sai$^{1}$, and Neethu~M.~R.$^{1,*}$\\[4pt]
+{\small $^{1}$Department of Computer Science and Engineering, Amrita School of Computing, Amrita Vishwa Vidyapeetham, Coimbatore 641112, India\\
+$^*$Corresponding author: \texttt{mr\_neethu@cb.amrita.edu}}
+\end{center}
+
+\vspace{6pt}
+\hrule
+\vspace{10pt}
+
+\noindent\textbf{Contents:}
+Supplementary Algorithm~S1; Supplementary Figs.~S1--S2; Supplementary Tables~S1--S15.
+
+\section*{Supplementary Algorithm S1: Multi-Tier Decision Workflow}
+
+\begin{center}
+\begin{minipage}{0.96\textwidth}
+\hrule\vspace{4pt}
+\noindent\textbf{Supplementary Algorithm S1:} EdgeTrust-VANET Multi-Tier Decision Workflow (Tiers~1--2 evaluated; Tiers~3--4 design only).
+\vspace{3pt}\hrule\vspace{3pt}
+\footnotesize
+\begin{algorithmic}[1]
+\REQUIRE Inbound BSM from node $j$ with telemetry $(x,y,v,\theta,a,t_{\text{msg}})$
+\ENSURE Verdict $\in \{\textsc{Accept}, \textsc{DegradedRoute}, \textsc{Quarantine}\}$
+\STATE \textbf{// Tier 1: Client-Side OBU Kinematic Heuristic Firewall}
+\IF{$v_j > v_{\text{max}}$ \OR $|a_j| > a_{\text{max}}$ \OR $|\Delta a/\Delta t| > j_{\text{max}}$}
+    \STATE Drop beacon locally; halt multi-hop forwarding
+\ENDIF
+\STATE $\Delta d_{\text{max}} \leftarrow v_{\text{last}}\Delta t + \frac{1}{2}a_{\text{max}}(\Delta t)^2 + \epsilon_{\Delta d}$
+\IF{$\Delta d > \Delta d_{\text{max}}$ \OR $\Delta \theta > \omega_{\text{max}}\Delta t$}
+    \STATE Discard beacon at the OBU; do not relay it
+\ENDIF
+\STATE \textbf{// Tier 2: ML Classification at the Edge RSU}
+\IF{sender is within RSU range ($d \le R_{\text{RSU}}$)}
+    \STATE Extract ten-dimensional causal feature vector $\mathbf{x} \in \mathbb{R}^{10}$
+    \STATE $E_t \leftarrow \text{Inference}_{\text{ML}}(\mathbf{x})$ \COMMENT{Compiled C++ inference}
+\ENDIF
+\STATE $\gamma(\tau) \leftarrow \exp\left(-\lambda \cdot \max(0, \tau - T_{\text{grace}})\right)$ \COMMENT{Staleness discount (design)}
+\STATE $T_t(j) \leftarrow \alpha \cdot T_{t-1}(j) + (1-\alpha) \cdot (E_t \cdot \gamma(\tau))$
+\STATE \textbf{// Tier 3: Regional Fog Bayesian Consensus (Design Only)}
+\IF{Inter-RSU divergence $|T_A(j) - T_B(j)| > \epsilon_{\text{tol}}$}
+    \STATE $T_t(j) \leftarrow \dfrac{N_A T_A(j) + N_B T_B(j)}{N_A + N_B}$
+    \IF{$\min(T_A(j), T_B(j)) < T_{\text{block}}$ \AND $N_{\text{min}} \ge 10$}
+        \STATE $T_t(j) \leftarrow \min(T_A(j), T_B(j))$ \COMMENT{Safety-first override}
+    \ENDIF
+\ENDIF
+\STATE \textbf{// Tier 4: Centralized SDN Controller Adaptive Forwarding (Design Only)}
+\IF{$T_t(j) < T_{\text{block}}$}
+    \STATE Broadcast Road Safety Advisory; blocklist MAC; push OpenFlow drop rule
+    \RETURN \textsc{Quarantine}
+\ELSIF{$T_t(j) < T_{\text{trust}}$}
+    \STATE SDN assigns penalized link cost: $C_{ij} \leftarrow d_{ij} / (T_{\text{block}} \cdot T_t(j))$
+    \RETURN \textsc{DegradedRoute}
+\ELSE
+    \STATE SDN assigns optimal link cost: $C_{ij} \leftarrow d_{ij} / (T_i \cdot T_j)$
+    \RETURN \textsc{Accept}
+\ENDIF
+\end{algorithmic}
+\vspace{3pt}\hrule
+\end{minipage}
+\end{center}
+
+\clearpage
+\section*{Supplementary Figures}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/trust_decay_trajectory.pdf}
+\caption{Illustrative EMA trust-score decay trajectory calculated for $\alpha = 0.70$, threshold $0.40$, and $E_t = 0.10$ over consecutive malicious beacons (illustrative computation, not an experimental measurement).}
+\label{fig:supp_decay}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/offline_roc_pr.png}
+\caption{Receiver Operating Characteristic (left, false positive rate shown up to 0.20) and precision-recall (right) curves on the pooled VeReMi test messages across five trajectory-disjoint seeds.}
+\label{fig:supp_roc_pr}
+\end{figure}
+
+\clearpage
+\section*{Supplementary Tables}
+
+\begin{table}[htbp]
+\caption{Comparative literature summary of vehicular security and trust management frameworks.}
+\label{tab:supp_prior_art}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}L{2.5cm}L{3.0cm}L{2.8cm}L{3.4cm}L{3.8cm}@{}}
+\toprule
+\textbf{Research Work} & \textbf{Core Methodology} & \textbf{Key Advantages} & \textbf{Limitations} & \textbf{EdgeTrust-VANET Difference} \\
+\midrule
+Lu et al.\ (2019), Hasrouny et al.\ (2017), MacHardy et al.\ (2018) & Asymmetric PKI, ECDSA, ephemeral keys & Strong identity authentication; prevents external tampering & Signed false data accepted from compromised insiders; verification overhead & Multi-tier semantic trust and kinematic checks for signed payloads \\
+\addlinespace
+Boualouache \& Soua (2018) & SCMS pseudonym rotation, centralized CRLs & Preserves location privacy; standardized V2X model & Multi-minute CRL propagation; no check on falsified sensors & Local edge quarantine and OBU kinematic checks (design) \\
+\addlinespace
+van der Heijden et al.\ (2018), Kamel et al.\ (2020) & Offline plausibility + $k$-NN on VeReMi & Standardized public misbehavior benchmark & Results depend strongly on feature definitions and splits & Ten leakage-audited causal features, trajectory-disjoint splits, EMA trust, cross-dataset transfer \\
+\addlinespace
+So et al.\ (2018) & Plausibility rules + windowed Random Forest & Strong detection of constant coordinate/speed offsets & Evaluated offline without RSU deployment or inference timing & Compiles trees to C++ headers and measures per-message ns/$\mu$s cost \\
+\addlinespace
+Che et al.\ (2022), Tang et al.\ (2020), Gyawali et al.\ (2020) & Entity/Bayesian Beta trust & Smooths transient GPS noise & Slow multi-beacon convergence; On-Off vulnerability; channel-heavy recommendations & Deterministic safety override without recommendation voting (design) \\
+\addlinespace
+Zhang et al.\ (2017), Ning et al.\ (2019) & MEC task offloading & Reduces computation latency & Focuses on scheduling; lacks security/trust detection & Embeds ML inference into RSU reception and QoS pipeline \\
+\addlinespace
+Al-Heety et al.\ (2020) & Software-Defined Vehicular Networks (SDVN) & Global topology view and dynamic OpenFlow rules & Controller bottleneck; raw traffic saturates control plane & Pairs SDN detouring with Tier~1 local kinematic checks (design) \\
+\addlinespace
+Sedar et al.\ (2022) & Deep reinforcement learning & Adapts to changing attack rates & Slow convergence, high compute cost, opaque policies & Interpretable tree ensembles and analytical Beta consensus (design) \\
+\addlinespace
+Alsarhan et al.\ (2021), Xu et al.\ (2022) & Deep neural networks / MLP & High static benchmark accuracy & High edge cost; limited cross-dataset testing & Reports compiled edge cost and cross-dataset transfer gaps \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Three-class strict priority Quality-of-Service (QoS) queue scheduling policy at edge RSUs (design).}
+\label{tab:supp_qos}
+\footnotesize
+\begin{tabular}{@{}lL{3.5cm}L{7.2cm}c@{}}
+\toprule
+\textbf{Priority} & \textbf{Traffic Class} & \textbf{Payload Content \& Message Types} & \textbf{Target Latency} \\
+\midrule
+Class~1 & Safety-Critical & Emergency brake alerts (EEBL), collision warnings (FCW), road hazard alerts, MAC quarantine advisories & $<2.0$~ms \\
+Class~2 & Control \& Trust & Inter-RSU state digests, Regional Fog consensus sync packets, OpenFlow flow modifications & $<10.0$~ms \\
+Class~3 & Best-Effort & Routine mobility updates, background flow analytics, non-urgent vehicle diagnostics & $<100.0$~ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{System mathematical notations, physical constants, and operating parameters.}
+\label{tab:supp_notations}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lL{8.4cm}cc@{}}
+\toprule
+\textbf{Symbol} & \textbf{Description} & \textbf{Value / Source} & \textbf{Units} \\
+\midrule
+$g$ & Gravitational acceleration & $9.81$ & m/s$^2$ \\
+$\mu$ & Tire-to-dry-asphalt friction coefficient & $0.80$ & -- \\
+$v_{\max}$ & Upper vehicle forward speed bound & $50.0$ ($180$~km/h) & m/s \\
+$a_{\max}$ & Upper longitudinal acceleration/deceleration bound & $8.0$ & m/s$^2$ \\
+$j_{\max}$ & Upper chassis jerk limit & $20.0$ & m/s$^3$ \\
+$\omega_{\max}$ & Upper angular yaw rate limit & $65.0$ (urban) / $45.0$ (hwy) & $^\circ$/s \\
+$\epsilon_{\Delta d}$ & Differential two-fix GNSS uncertainty ($\sqrt{2}\epsilon_{\text{GPS}}$) & $3.54$ & m \\
+$f_{\text{BSM}}$ & Basic Safety Message broadcast rate & $1.0$ (eval) / $10.0$ (std) & Hz \\
+$\Delta t$ & Inter-beacon interval ($1/f_{\text{BSM}}$) & $1.0$ (eval) / $0.10$ (std) & s \\
+$R_{\text{RSU}}$ & DSRC communication radius of RSU & $85.0$ & m \\
+$\mathbf{P}_j(t)$ & Planar Cartesian coordinates $[p_x(t), p_y(t)]^T$ & Dynamic & m \\
+$\Delta d, \Delta d_{\max}$ & Measured vs.\ admissible inter-beacon displacement & Equation~(2) & m \\
+$\Delta \theta_j$ & Modular heading angular difference & Equation~(3) & $^\circ$ \\
+$a_c, R$ & Centripetal acceleration and roadway curve radius & Equation~(4) & m/s$^2$, m \\
+$\mathbf{x}$ & Ten-dimensional causal feature vector & $\mathbb{R}^{10}$, equation~(5) & Mixed \\
+$E_t, T_t(j)$ & Classifier honesty evidence and EMA trust score & $[0,1]$ & -- \\
+$\alpha$ & Historical trust retention / forgetting factor & $0.90$ (validation-selected) & -- \\
+$\tau, T_{\text{grace}}, \lambda$ & Packet delay, grace window ($0.300$~s), decay rate ($1.5$~s$^{-1}$) & Design & s, s, s$^{-1}$ \\
+$\gamma(\tau), \hat{\mathbf{P}}$ & Staleness discount factor and dead-reckoning position & Equations~(8)--(9) & --, m \\
+$\epsilon_{\text{tol}}, W_{\text{fog}}$ & Handover divergence tolerance ($0.20$), Fog window ($10.0$~s) & Design & --, s \\
+$N_A, N_B$ & Observation counts at RSUs $A$ and $B$ & Integer $\ge 0$ & Count \\
+$T_{\text{block}}, T_{\text{trust}}$ & Quarantine ($0.50$, selected) and trusted routing ($0.70$, design) thresholds & $0.50 / 0.70$ & -- \\
+$C_{ij}, d_{ij}$ & SDN link cost and Euclidean node distance & Equation~(14) & Cost, m \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\begin{table}[htbp]
+\caption{Illustrative numerical evaluation of Tier~1 displacement ($D_{\max}=5.58$~m at $v_{\text{last}}=20$~m/s, $\Delta t=0.1$~s) and heading constraints (worked calculation, not simulation output).}
+\label{tab:supp_kin_ex}
+\footnotesize
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$D$ (m) & $D_{\max}$ (m) & $\theta_{\text{last}}$ & $\theta_{\text{curr}}$ & $\Delta\theta$ & Decision \\
+\midrule
+3.80 & 5.58 & $30^\circ$ & $33^\circ$ & $3^\circ$ & Accept \\
+5.58 & 5.58 & $30^\circ$ & $36.5^\circ$ & $6.5^\circ$ & Accept (boundary) \\
+6.20 & 5.58 & $30^\circ$ & $33^\circ$ & $3^\circ$ & Drop (distance) \\
+3.80 & 5.58 & $30^\circ$ & $37.5^\circ$ & $7.5^\circ$ & Drop (heading) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Tier~1 OBU kinematic invariants, physical violation criteria, and blocked attack mechanisms.}
+\label{tab:supp_kin_bounds}
+\footnotesize
+\begin{tabular}{@{}L{3.2cm}cL{5.2cm}L{4.8cm}@{}}
+\toprule
+\textbf{Kinematic Invariant} & \textbf{Eq.} & \textbf{Violation Criterion} & \textbf{Threat Mechanism Blocked} \\
+\midrule
+Speed Envelope & (1) & Claimed speed exceeds mechanical limit & Unbounded velocity inflation \\
+Acceleration Envelope & (1) & Deceleration exceeds dry-asphalt grip & Extreme panic-brake spoofing \\
+Jerk Continuity & (1) & Step discontinuity in acceleration & Sudden-stop teleportation \\
+Displacement Continuity & (2) & Frame shift exceeds reachable bound + GNSS margin & Teleportation and coordinate jumps \\
+Yaw-Rate Continuity & (3) & Inter-beacon turn exceeds steering rate & Reversed or discontinuous headings \\
+Centripetal Traction & (4) & Lateral acceleration exceeds tire adhesion & High-speed zigzag fabrication \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Ten causal observable features extracted per \texttt{(receiver, sender)} stream.}
+\label{tab:supp_features}
+\footnotesize
+\begin{tabular}{@{}L{4.2cm}L{10.5cm}@{}}
+\toprule
+\textbf{Feature Name} & \textbf{Definition} \\
+\midrule
+\texttt{speed} & $\|\mathbf{v}_t\|$ reported by sender (m/s) \\
+\texttt{acceleration} & $(\|\mathbf{v}_t\| - \|\mathbf{v}_{t-1}\|)/\Delta t$ computed from successive reported speeds (m/s$^2$) \\
+\texttt{beacon\_interval} & $\Delta t$ elapsed between consecutive receptions in stream (s) \\
+\texttt{packet\_drop\_ratio} & $1 - k/\hat{k}$, ratio of received versus expected beacons \\
+\texttt{reception\_delay\_ms} & Packet reception timestamp minus message send timestamp (ms) \\
+\texttt{signal\_strength} & Received 802.11p power (dBm; omitted in VeReMi Extension transfer) \\
+\texttt{claimed\_distance} & Euclidean distance from claimed position to receiver (m) \\
+\texttt{displacement\_residual} & $\big|\|\mathbf{p}_t - \mathbf{p}_{t-1}\| - \tfrac{1}{2}(\|\mathbf{v}_t\| + \|\mathbf{v}_{t-1}\|)\Delta t\big|$ (m) \\
+\texttt{heading\_motion\_diff} & Angle between reported heading vector and displacement $\mathbf{p}_t - \mathbf{p}_{t-1}$ (rad/deg) \\
+\texttt{has\_previous} & Binary indicator ($1$ if stream has a preceding message, else $0$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Illustrative EMA trust trajectory over four consecutive malicious beacons ($T_0 = 1.000$, $\alpha = 0.70$, $E_t = 0.10$; worked numerical example, not measured).}
+\label{tab:supp_decay_tbl}
+\footnotesize
+\begin{tabular}{@{}cccl@{}}
+\toprule
+\textbf{Beacon} & \textbf{Evidence $E_t$} & \textbf{Trust $T_t$} & \textbf{Zone} \\
+\midrule
+Initial & -- & 1.000 & Trusted \\
+1 & 0.10 & 0.730 & Trusted \\
+2 & 0.10 & 0.541 & Degraded \\
+3 & 0.10 & 0.409 & Degraded \\
+4 & 0.10 & 0.316 & Quarantined \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Illustrative Regional Fog consensus outcomes across four handover cases ($T_{\text{block}}=0.40$ in design illustration; computed, not measured).}
+\label{tab:supp_fog}
+\footnotesize
+\begin{tabular}{@{}L{4.4cm}cccccL{4.5cm}@{}}
+\toprule
+\textbf{Handover Scenario} & $T_A$ & $T_B$ & $N_A$ & $N_B$ & $T_{\text{Fog}}$ & \textbf{Network Action} \\
+\midrule
+Normal Handover (Benign) & 0.880 & 0.820 & 48 & 32 & 0.856 & Accepted (Trusted Route) \\
+Shadowing Drift Discrepancy & 0.850 & 0.620 & 60 & 25 & 0.782 & Weighted Consensus ($T \ge T_{\text{trust}}$) \\
+Active Attack Boundary Incursion & 0.280 & 0.820 & 55 & 12 & 0.280 & Quarantined (Safety Override) \\
+Persistent Adversary Across RSUs & 0.180 & 0.120 & 45 & 40 & 0.120 & Quarantined (Confirmed Attack) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\begin{table}[htbp]
+\caption{Trust intervals and network forwarding actions alongside Veins/SUMO simulation configuration.}
+\label{tab:supp_simparams}
+\footnotesize
+\begin{tabular}{@{}L{4.5cm}L{10.5cm}@{}}
+\toprule
+\textbf{Parameter / Policy} & \textbf{Configuration / Action} \\
+\midrule
+Trusted Zone ($T \ge 0.70$) & Forwarded along standard minimum-distance path ($C_{ij} = d_{ij}/(T_i T_j)$) \\
+Degraded Zone ($T_{\text{block}} \le T < 0.70$) & Penalized SDN route cost ($C_{ij} = d_{ij}/(T_{\text{block}}\min(T_i,T_j))$) and closer monitoring \\
+Quarantined Zone ($T < T_{\text{block}}$) & Infinite cost ($C_{ij}=\infty$), local MAC blocklist, OpenFlow drop rule \\
+\midrule
+Simulators & OMNeT++~6.4.0, Veins~5.2, SUMO~1.12.0 (TraCI coupling) \\
+Road topology & $300~\text{m} \times 160~\text{m}$ signalized four-way intersection; 4 fixed RSUs \\
+Radio / MAC & IEEE~1609.4 CCH / IEEE~802.11p, 5.890~GHz, 20~mW, 6~Mbit/s, 85~m max interference \\
+Beacon schedule & 1~s interval (1~Hz), 80-bit header \\
+Traffic scenarios & 16, 70, $\approx$202 (rush hour), $\approx$220 vehicles; attacker probability 0.25 (16 attacks) \\
+Campaigns & Evaluation: 20 runs (5 seeds $\times$ 4 densities, 120~s, 191,859 msgs, 6,627 streams); Dataset training split: +80 runs (300~s, 2,151,540 msgs; total 2,343,399 msgs) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Simulated misbehavior suite: implemented falsifications across 16 attacks and share of messages flagged by Random Forest trained on the 80 EdgeTrust-Veins training runs.}
+\label{tab:supp_attacks}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}clL{4.2cm}L{5.2cm}c@{}}
+\toprule
+\textbf{ID} & \textbf{Attack Scenario} & \textbf{Implemented Falsification} & \textbf{Adversarial Effect} & \textbf{Flagged (\%)$^\ast$} \\
+\midrule
+1 & Constant Position Offset & $\Delta P = (\pm 28, \pm 22)$~m, $v=0$ & Spoofed fixed coordinates & 77.2 \\
+2 & Random Position Offset & $\Delta P \in \pm[20, 69]$~m/axis & Per-beacon coordinate jitter & 99.9 \\
+3 & Position Mirroring & 16~m perpendicular to heading & Appears in adjacent lane & 17.6 \\
+4 & Constant Speed Offset & $\Delta v = +12.0$~m/s & Constant inflated speed & 100.0 \\
+5 & Random Speed Offset & $\Delta v \in \pm[4, 8]$~m/s & Per-beacon speed noise & 87.8 \\
+6 & Zero Speed Spoof & $v = 0.0$~m/s ($v_{\text{true}} > 0$) & Phantom breakdown report & 55.4 \\
+7 & Sudden Stop & $v=0$, $P=P_{\text{freeze}}$ & Frozen position without braking & 45.0 \\
+8 & Sudden Constant Speed & $v$ locked at onset & Ignores deceleration & 89.8 \\
+9 & Reversed Heading & $\theta_{\text{spoof}} = \theta + 180^\circ$ & Inverted heading field & 0.0 \\
+10 & Feigned Braking & Inverted/amplified acceleration & Ghost emergency braking & 0.0 \\
+11 & Accel.\ Multiplication & $a_{\text{spoof}} = 3.5\cdot a_{\text{true}}$ & Exaggerated acceleration & 0.0 \\
+12 & DoS Beacon Flooding & Beacon interval 0.06~s ($\approx$16~Hz) & Control channel saturation & 99.7 \\
+13 & Sybil Ghost Phantoms & 4 rotating IDs, 3--5.5~m jitter & Fictitious ghost vehicles & 96.0 \\
+14 & Historical Data Replay & Content 3 beacons old, timestamp $-3.0$~s & Expired beacon replay & 100.0 \\
+15 & Time-Delay Injection & Timestamp $-3.0$~s & Delayed safety warning & 99.6 \\
+16 & Blackhole & 70\% of own beacons dropped & Selective beacon omission & 88.5 \\
+\bottomrule
+\multicolumn{5}{@{}l@{}}{\scriptsize $^\ast$Tested on the 20 held-out Veins evaluation runs (benign messages flagged: 0.04\%).} \\
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Recall by VeReMi v1 attack type and benign false alarm rate (\%, five seeds).}
+\label{tab:supp_per_attack}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Attack Type} & \textbf{RF} & \textbf{DT} & \textbf{AdaBoost} & \textbf{LR} & \textbf{Kinematic Rule$^\ast$} \\
+\midrule
+Type~1 (constant position) & 99.6 & 99.3 & 99.5 & 95.7 & 64.7 \\
+Type~2 (constant offset) & 82.7 & 83.2 & 66.5 & 78.4 & 0.0 \\
+Type~4 (random position) & 100.0 & 100.0 & 100.0 & 100.0 & 97.2 \\
+Type~8 (random offset) & 98.6 & 98.6 & 98.6 & 97.5 & 97.0 \\
+Type~16 (eventual stop) & 88.8 & 88.4 & 78.6 & 50.5 & 63.8 \\
+\midrule
+Benign (FAR) & 0.28 & 0.67 & 0.81 & 0.96 & 0.00 \\
+\bottomrule
+\multicolumn{6}{@{}l@{}}{\scriptsize $^\ast$Applied as a training-free rule over the complete VeReMi v1 dataset.} \\
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Random Forest retrained on feature subsets across five trajectory-disjoint seeds (mean $\pm$ s.d., \%).}
+\label{tab:supp_feat_ablation}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{VeReMi v1 Test}} & \multicolumn{2}{c}{\textbf{Veins (20 evaluation runs)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Feature Subset} & \textbf{F1-score} & \textbf{ROC-AUC} & \textbf{F1-score} & \textbf{FAR} \\
+\midrule
+All 10 features & 96.7 $\pm$ 0.5 & 99.4 $\pm$ 0.2 & 32.8 $\pm$ 0.1 & 4.8 $\pm$ 0.3 \\
+Without claimed distance & 87.2 $\pm$ 0.4 & 92.7 $\pm$ 0.4 & 33.3 $\pm$ 0.1 & 7.4 $\pm$ 0.6 \\
+Geometry only (3) & 90.5 $\pm$ 1.2 & 98.9 $\pm$ 0.2 & 35.7 $\pm$ 0.9 & 15.9 $\pm$ 0.5 \\
+Kinematic only (5) & 87.0 $\pm$ 0.4 & 92.8 $\pm$ 0.3 & 34.5 $\pm$ 0.4 & 4.9 $\pm$ 1.1 \\
+Without geometry (7) & 1.2 $\pm$ 1.4 & 48.3 $\pm$ 4.0 & 0.1 $\pm$ 0.1 & 0.0 $\pm$ 0.0 \\
+Radio and timing only (4) & 0.4 $\pm$ 0.2 & 47.9 $\pm$ 1.5 & 1.0 $\pm$ 2.1 & 0.1 $\pm$ 0.2 \\
+\bottomrule
+\end{tabular}
+\par\smallskip\noindent\parbox{\textwidth}{\scriptsize Kinematic (5): speed, acceleration, displacement residual, heading mismatch, \texttt{has\_previous}. Radio/timing (4): interval, drop ratio, delay, RSSI.}
+\end{table}
+
+\clearpage
+\begin{table}[htbp]
+\caption{Classifier-only versus classifier + EMA trust ablation on held-out VeReMi trajectories (five seeds, mean $\pm$ s.d., \%).}
+\label{tab:supp_trust}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Decision Rule} & \textbf{F1} & \textbf{Recall} & \textbf{FAR} & \textbf{False Isol.} & \textbf{Atk.\ Flagged} & \textbf{Delay (msgs)} \\
+\midrule
+Random Forest & classifier only ($P \ge 0.5$) & 96.71 $\pm$ 0.54 & 94.66 & 0.28 & 5.63 $\pm$ 1.24 & 97.63 & 1.85 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.44 $\pm$ 0.51 & 93.30 & 0.05 & 0.71 $\pm$ 0.63 & 96.17 & 2.44 \\
+ & EMA, $\alpha=0.9$, $T_{\text{block}}=0.5$ & 97.10 $\pm$ 0.60 & 95.00 & 0.17 & 2.57 $\pm$ 1.38 & 96.65 & 2.20 \\
+\midrule
+LightGBM & classifier only & 96.72 $\pm$ 0.50 & 95.12 & 0.40 & 8.14 $\pm$ 1.42 & 97.24 & 1.77 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.81 $\pm$ 0.48 & 94.17 & 0.09 & 1.13 $\pm$ 0.84 & 96.46 & 2.31 \\
+\midrule
+Decision Tree & classifier only & 95.94 $\pm$ 0.56 & 94.58 & 0.67 & 13.53 $\pm$ 2.35 & 97.72 & 1.82 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 96.44 $\pm$ 0.51 & 93.64 & 0.14 & 3.09 $\pm$ 1.26 & 95.97 & 2.35 \\
+\midrule
+AdaBoost & classifier only & 93.22 $\pm$ 1.17 & 90.03 & 0.80 & 15.85 $\pm$ 2.22 & 98.92 & 1.89 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 84.42 $\pm$ 2.15 & 73.09 & 0.00 & 0.00 $\pm$ 0.00 & 79.91 & 5.60 \\
+\midrule
+Logistic Reg. & classifier only & 89.14 $\pm$ 1.67 & 83.35 & 0.96 & 11.29 $\pm$ 2.44 & 92.81 & 5.04 \\
+ & EMA, $\alpha=0.7$, $T_{\text{block}}=0.4$ & 88.08 $\pm$ 2.50 & 80.12 & 0.45 & 5.04 $\pm$ 1.20 & 87.80 & 5.67 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{VeReMi-trained models evaluated offline on Veins RSU logs across traffic densities (5 runs/scenario, mean $\pm$ s.d., \%).}
+\label{tab:supp_sim}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model / Stage} & \multicolumn{2}{c}{\textbf{16 vehicles}} & \multicolumn{2}{c}{\textbf{70 vehicles}} & \multicolumn{2}{c}{\textbf{202 (rush) / 220 vehicles}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & F1 & FAR & F1 & FAR & F1 & FAR \\
+\midrule
+Messages / mal.\ share & \multicolumn{2}{c}{1,109 / 29.3\%} & \multicolumn{2}{c}{4,828 / 31.7\%} & \multicolumn{2}{c}{15,836 / 29.7\% ; 16,599 / 35.3\%} \\
+RF, classifier only & 22.3 $\pm$ 21.5 & 8.02 & 37.1 $\pm$ 15.5 & 5.61 & 35.1 $\pm$ 9.9 ; 32.1 $\pm$ 6.8 & 4.73 ; 5.34 \\
+RF + EMA trust & 21.4 $\pm$ 21.8 & 0.00 & 34.2 $\pm$ 19.6 & 0.00 & 34.9 $\pm$ 11.1 ; 30.5 $\pm$ 7.4 & 0.01 ; 0.00 \\
+Kinematic rule only & 21.7 $\pm$ 23.7 & 0.00 & 36.0 $\pm$ 15.7 & 0.02 & 27.0 $\pm$ 10.3 ; 24.9 $\pm$ 10.5 & 0.01 ; 0.01 \\
+Rule + RF + trust & 24.5 $\pm$ 24.0 & 0.00 & 40.7 $\pm$ 19.4 & 0.02 & 37.8 $\pm$ 11.2 ; 34.8 $\pm$ 7.6 & 0.03 ; 0.01 \\
+LR, classifier only & 1.3 $\pm$ 2.9 & 0.00 & 1.5 $\pm$ 1.8 & 0.00 & 2.2 $\pm$ 0.9 ; 2.5 $\pm$ 2.4 & 0.00 ; 0.00 \\
+\midrule
+Unflagged mal.\ streams (RF only) & \multicolumn{2}{c}{24 / 68} & \multicolumn{2}{c}{72 / 266} & \multicolumn{2}{c}{350 / 758 ; 355 / 876} \\
+Unflagged mal.\ streams (RF + EMA) & \multicolumn{2}{c}{46 / 68} & \multicolumn{2}{c}{181 / 266} & \multicolumn{2}{c}{551 / 758 ; 622 / 876} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Per-attack percentage of messages flagged across all 20 Veins evaluation runs (pooled, \%).}
+\label{tab:supp_sim_attack}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lL{3.0cm}rccccccc@{}}
+\toprule
+ & & & \multicolumn{3}{c}{\textbf{Trained on VeReMi v1}} & & & \multicolumn{2}{c}{\textbf{Trained on Veins$^\ast$}} \\
+\cmidrule(lr){4-6}\cmidrule(lr){9-10}
+\textbf{Attack} & \textbf{Falsification} & \textbf{Msgs} & RF & DT & LGBM & Rule & Rule+RF+T & RF & LGBM \\
+\midrule
+Const.\ speed offset & speed $+12$~m/s & 3,603 & 99.3 & 99.3 & 99.2 & 99.4 & 99.4 & 100.0 & 100.0 \\
+Random pos.\ offset & pos.\ $\pm$(20--69)~m/axis & 2,172 & 97.8 & 97.7 & 97.2 & 97.2 & 99.0 & 99.7 & 99.8 \\
+Sudden const.\ speed & locked onset speed & 3,344 & 83.5 & 90.3 & 88.5 & 23.4 & 85.7 & 89.5 & 96.6 \\
+Random speed offset & speed $\pm$(4--8)~m/s & 2,599 & 62.5 & 71.3 & 69.2 & 18.2 & 79.1 & 87.5 & 86.5 \\
+Const.\ pos.\ offset & pos.\ $+(\pm 28,\pm 22)$~m, $v=0$ & 2,476 & 43.6 & 40.8 & 44.8 & 35.4 & 45.0 & 84.4 & 91.8 \\
+Zero speed report & speed $0$ & 2,491 & 35.9 & 32.4 & 36.4 & 30.2 & 35.6 & 55.0 & 54.2 \\
+Position mirroring & 16~m lateral shift & 2,225 & 9.3 & 12.2 & 9.8 & 3.5 & 4.3 & 26.8 & 61.7 \\
+Feigned braking & accel.\ inverted/amplified & 2,140 & 5.4 & 10.0 & 7.4 & 0.1 & 0.1 & 0.2 & 0.1 \\
+Accel.\ multiplication & accel.\ $\times 3.5$ & 2,327 & 5.3 & 8.4 & 7.0 & 0.0 & 0.0 & 0.1 & 0.0 \\
+Data replay & beacon 3 steps old & 3,206 & 5.2 & 11.0 & 10.9 & 2.9 & 2.9 & 100.0 & 99.8 \\
+Time delay & delayed timestamp & 4,245 & 5.1 & 9.3 & 10.0 & 0.0 & 0.0 & 99.6 & 99.4 \\
+Reversed heading & heading $+180^\circ$ & 2,901 & 4.9 & 9.2 & 7.3 & 0.1 & 0.1 & 0.0 & 0.1 \\
+Blackhole & 70\% beacons dropped & 678 & 2.6 & 34.5 & 3.0 & 0.0 & 0.0 & 91.6 & 90.7 \\
+DoS flooding & 16~Hz rate vs 1~Hz & 23,060 & 2.3 & 2.3 & 2.3 & 2.6 & 2.6 & 99.7 & 99.7 \\
+Sudden stop & pos.\ frozen, $v=0$ & 2,697 & 1.3 & 1.7 & 0.7 & 1.7 & 1.7 & 53.8 & 83.1 \\
+Sybil phantom & 4 IDs, 3--5.5~m jitter & 2,829 & 0.0 & 9.2 & 0.2 & 1.2 & 1.2 & 94.6 & 96.3 \\
+\midrule
+Benign & -- & 128,866 & 5.2 & 8.0 & 6.1 & 0.0 & 0.0 & 0.3 & 0.4 \\
+\bottomrule
+\multicolumn{10}{@{}l@{}}{\scriptsize $^\ast$Leave-one-scenario-out evaluation across the four traffic densities.} \\
+\end{tabular}
+\end{table}
+
+\end{document}

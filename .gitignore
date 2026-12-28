@@ -37,3 +37,4 @@ __pycache__/
 *.log
 *.out
 dataset/edgetrust_veins.csv.gz
+results/raw/edgetrust_veins_dataset/

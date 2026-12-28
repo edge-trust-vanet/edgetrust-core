@@ -1,0 +1,58 @@
+% Cover Letter for Scientific Reports Submission
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=16mm]{geometry}
+\usepackage{parskip}
+\usepackage{url}
+\pagenumbering{gobble}
+
+\begin{document}
+
+\noindent\textbf{Corresponding Author:}\\
+Dr.\ Neethu M.\ R.\\
+Assistant Professor, Department of Computer Science and Engineering\\
+Amrita School of Computing, Amrita Vishwa Vidyapeetham\\
+Coimbatore 641112, Tamil Nadu, India\\
+Email: \texttt{mr\_neethu@cb.amrita.edu}
+
+\setlength{\parskip}{5pt}
+\vspace{4pt}
+\noindent\textbf{Date:} December 28, 2026
+
+\vspace{4pt}
+\noindent To the Editorial Board,\\
+\textit{Scientific Reports}\\
+Springer Nature
+
+\vspace{4pt}
+\noindent\textbf{Subject:} Submission of Original Research Article: \textit{``EdgeTrust-VANET combines hierarchical trust management and kinematic filtering to detect insider misbehavior in vehicular networks''}
+
+\vspace{4pt}
+\noindent Dear Editor,
+
+On behalf of all co-authors, I am pleased to submit our manuscript entitled \textit{``EdgeTrust-VANET combines hierarchical trust management and kinematic filtering to detect insider misbehavior in vehicular networks''} for consideration as an Article in \textit{Scientific Reports}.
+
+Connected and automated vehicles rely on cryptographic authentication under IEEE 1609.2 and ETSI TS 103 097 to verify message provenance, yet valid digital signatures cannot detect compromised insider vehicles broadcasting fabricated kinematics. This work is well suited to \textit{Scientific Reports} because it provides a rigorous, leakage-audited cross-dataset benchmark across more than 2.74~million vehicular safety messages (spanning public VeReMi~v1, VeReMi Extension, and our 100-run EdgeTrust-Veins simulation campaign) alongside exact compiled C++ edge inference measurements. Beyond demonstrating 96.7\% F1-score (0.28\% false alarms) and 17.0~ns--15.5~$\mu$s C++ execution on trajectory-disjoint VeReMi data, we isolate a critical methodological vulnerability of immediate value to the intelligent transportation and security communities: models trained on one independently configured Veins campaign degrade sharply when transferred to another (off-diagonal F1 $\le$ 77.6\%, false alarms up to 72.3\%), highlighting why deployment-matched training and causal feature audits are essential.
+
+We confirm that this manuscript is original, has not been published elsewhere, is not under consideration by any other journal, and has been approved by all authors. We have had no prior discussions with any \textit{Scientific Reports} Editor regarding this work, and all authors declare no competing interests. All simulation scripts, leakage-audit logs, and tracked benchmark files are publicly archived in GitHub, and the full 100-run EdgeTrust-Veins dataset (2,343,399 messages) is publicly archived in Zenodo (\url{https://doi.org/10.5281/zenodo.25711588}) for full reproducibility.
+
+\vspace{4pt}
+\noindent\textbf{Suggested Reviewers:}
+\begin{enumerate}
+    \setlength{\itemsep}{2pt}
+    \setlength{\parskip}{0pt}
+    \item Prof.\ Dr.\ Frank Kargl, Ulm University, Germany (\texttt{frank.kargl@uni-ulm.de}) --- Expertise: VANET misbehavior detection and VeReMi benchmarking.
+    \item Prof.\ Dr.\ Christoph Sommer, TU Dresden, Germany (\texttt{christoph.sommer@tu-dresden.de}) --- Expertise: Vehicular network simulation (Veins) and IEEE 802.11p V2X systems.
+    \item Dr.\ Farhan Ahmad, University of Huddersfield, United Kingdom (\texttt{f.ahmad2@hud.ac.uk}) --- Expertise: Trust management and security in vehicular ad-hoc networks.
+\end{enumerate}
+
+\noindent\textbf{Excluded Referees:} None.
+
+\vspace{4pt}
+\noindent Thank you for your time and consideration.
+
+\vspace{5pt}
+\noindent Sincerely,\\[4pt]
+\textbf{Dr.\ Neethu M.\ R.}\\
+On behalf of M.\ Mounik Sai, E.\ Aashiq, Ch.\ Vivek Vardhan, K.\ Nishanth, and J.\ Abhinava Sai.
+
+\end{document}

@@ -112,5 +112,9 @@ python3 scripts/build_veins_dataset.py
   content an attack such as Blackhole leaves unchanged.
 
 ## License and citation
-Suggested license: CC BY 4.0 (to be confirmed by the authors). Cite the EdgeTrust-VANET paper and
-the Zenodo DOI once published.
+This dataset is released under the Creative Commons Attribution 4.0 International (CC BY 4.0)
+license at https://doi.org/10.5281/zenodo.25711588 (all versions:
+https://doi.org/10.5281/zenodo.25711587). When using EdgeTrust-Veins, please cite both this
+Zenodo record and the accompanying EdgeTrust-VANET manuscript (`M. Mounik Sai et al.,
+"EdgeTrust-VANET combines hierarchical trust management and kinematic filtering to detect
+insider misbehavior in vehicular networks"`).
